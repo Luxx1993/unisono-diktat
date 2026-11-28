@@ -1149,7 +1149,12 @@ private fun ProviderCheckSection(
                                     reasoningEffort = preset.reasoningEffortWhenOff(rewordModel),
                                 ),
                             ).text.trim()
-                            ConnectionCheck(ConnectionCheckScope.REWORDING, transcript = answer)
+                            // Went through only as the plain request: say what the full one was refused for.
+                            val refused = client.lastRecoveredError
+                            ConnectionCheck(
+                                ConnectionCheckScope.REWORDING,
+                                transcript = if (refused != null) "$answer\n(Vollständige Anfrage abgelehnt: $refused)" else answer,
+                            )
                         }
                     }
                 },

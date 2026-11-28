@@ -201,18 +201,41 @@ class OpenAiCompatibleClient(
         authHeaders()
     }
 
+    /**
+     * Set when the gateway refused the full request as an invalid body and the plain one went through
+     * (see [completeOnce]); null otherwise. For the provider test, which shows what was refused.
+     */
+    @Volatile
+    var lastRecoveredError: String? = null
+        private set
+
     private suspend fun completeOnce(request: ChatRequest): Completion {
+        if (!chatViaAssemblyGateway) return completeOnceWith(request, plain = false)
+        lastRecoveredError = null
+        return try {
+            completeOnceWith(request, plain = false)
+        } catch (e: DictateApiException) {
+            // AssemblyAI's gateway answers "invalid request body" when it rejects one of the optional
+            // fields (fallbacks, reasoning_effort, a max_tokens above what it allows). A cleanup must not
+            // fail over an extra, so the request goes again as the documented minimum: model and messages.
+            if (e.httpStatus != 400 || e.message?.contains("invalid request body", ignoreCase = true) != true) throw e
+            completeOnceWith(request, plain = true).also { lastRecoveredError = e.message }
+        }
+    }
+
+    private suspend fun completeOnceWith(request: ChatRequest, plain: Boolean): Completion {
         val dto = ChatCompletionRequestDto(
             model = request.model,
             messages = request.messages.map { MessageDto(it.role.wire, it.content) },
             temperature = request.temperature,
             // The gateway caps an answer at 1000 tokens unless told otherwise, which cuts off a long
             // dictation mid-sentence; the other providers answer up to the model's own limit.
-            maxTokens = request.maxTokens ?: if (chatViaAssemblyGateway) ASSEMBLY_GATEWAY_MAX_TOKENS else null,
-            reasoningEffort = request.reasoningEffort,
+            maxTokens = request.maxTokens
+                ?: if (chatViaAssemblyGateway) (if (plain) ASSEMBLY_GATEWAY_PLAIN_MAX_TOKENS else ASSEMBLY_GATEWAY_MAX_TOKENS) else null,
+            reasoningEffort = request.reasoningEffort.takeUnless { plain },
             // The gateway retries on this model by itself when the chosen one fails; never the model onto itself.
             fallbacks = config.chatFallbackModel
-                ?.takeIf { chatViaAssemblyGateway && it != request.model }
+                ?.takeIf { chatViaAssemblyGateway && !plain && it != request.model }
                 ?.let { listOf(FallbackDto(it)) },
         )
         val payload = json.encodeToString(ChatCompletionRequestDto.serializer(), dto)
@@ -1542,6 +1565,18 @@ class OpenAiCompatibleClient(
             ?.let { sentence ->
                 return ErrorBodyDto(message = sentence.content, code = (root["code"] as? JsonPrimitive)?.contentOrNull)
             }
+        // AssemblyAI's LLM Gateway: `{"code":400,"message":"invalid request body","metadata":{"errors":[…]}}`.
+        // The sentence alone names no field; the list under metadata does, so it travels with the message.
+        val gatewayErrors = ((root?.get("metadata") as? JsonObject)?.get("errors") as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf { e -> e.isNotBlank() } }
+            .orEmpty()
+        val flatMessage = (root?.get("message") as? JsonPrimitive)?.contentOrNull
+        if (flatMessage != null && gatewayErrors.isNotEmpty()) {
+            return ErrorBodyDto(
+                message = flatMessage + ": " + gatewayErrors.joinToString("; "),
+                code = (root["code"] as? JsonPrimitive)?.contentOrNull,
+            )
+        }
         return runCatching {
             val soniox = json.decodeFromString(SonioxErrorDto.serializer(), body)
             if (soniox.message.isNullOrBlank() && soniox.errorType.isNullOrBlank()) {
@@ -2148,6 +2183,9 @@ class OpenAiCompatibleClient(
 
         /** Answer budget for AssemblyAI's LLM Gateway, whose own default (1000 tokens) is too short. */
         private const val ASSEMBLY_GATEWAY_MAX_TOKENS = 16_000
+
+        /** The plain retry's budget: well inside every model's limit, still far above the gateway's 1000. */
+        private const val ASSEMBLY_GATEWAY_PLAIN_MAX_TOKENS = 8_000
 
         /** The Gladia model that needs a pinned language (see [transcribeGladia]). */
         private const val GLADIA_SOLARIA_3 = "solaria-3"

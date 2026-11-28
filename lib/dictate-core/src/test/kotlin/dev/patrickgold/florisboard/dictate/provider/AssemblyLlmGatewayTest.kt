@@ -78,4 +78,30 @@ class AssemblyLlmGatewayTest : FunSpec({
             server.takeRequest().body.readUtf8().contains("fallbacks") shouldBe false
         }
     }
+    test("an invalid-body refusal names the fields and the plain request goes through") {
+        MockWebServer().use { server ->
+            server.enqueue(
+                MockResponse().setResponseCode(400).setBody(
+                    """{"code":400,"message":"invalid request body","request_id":"r","metadata":{"errors":["fallbacks: not allowed"]}}""",
+                ),
+            )
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"choices":[{"message":{"content":"Das ist ein Test."}}]}"""))
+            val client = OpenAiCompatibleClient(
+                ProviderConfig(
+                    baseUrl = server.url("/").toString(),
+                    apiKey = "aai-key",
+                    transcriptionApi = TranscriptionApi.ASSEMBLYAI_ASYNC,
+                    chatFallbackModel = "claude-haiku-5-5",
+                ),
+            )
+            val result = client.complete(ChatRequest.ofUser("gemini-3.5-flash-lite", "äh das ist ein test", reasoningEffort = "low"))
+            result.text shouldBe "Das ist ein Test."
+            server.takeRequest().body.readUtf8() shouldContain "fallbacks"
+            val plain = server.takeRequest().body.readUtf8()
+            plain.contains("fallbacks") shouldBe false
+            plain.contains("reasoning_effort") shouldBe false
+            plain shouldContain "\"max_tokens\":8000"
+            (client.lastRecoveredError ?: "") shouldContain "fallbacks: not allowed"
+        }
+    }
 })
