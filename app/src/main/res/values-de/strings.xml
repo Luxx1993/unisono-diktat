@@ -338,6 +338,9 @@
     <string name="dictate__providers_field_chat_model">Umformulierungsmodell</string>
     <string name="dictate__providers_test">Verbindung testen</string>
     <string name="dictate__providers_test_transcribe">Transkription testen</string>
+    <string name="dictate__providers_test_rewording">Umformulierung testen</string>
+    <string name="dictate__providers_check_rewording_ok">Umformulierung bestätigt</string>
+    <string name="dictate__providers_check_failed_rewording">Umformulierungstest fehlgeschlagen</string>
     <string name="dictate__providers_check_no_key">Gib zuerst deinen API-Schlüssel ein.</string>
     <string name="dictate__providers_check_credentials_ok">Zugangsdaten bestätigt · {count} Modelle</string>
     <string name="dictate__providers_check_credentials_ok_nocount">Zugangsdaten bestätigt</string>

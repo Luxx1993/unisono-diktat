@@ -84,6 +84,7 @@ import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.LocalNavController
 import dev.patrickgold.florisboard.app.Routes
 import dev.patrickgold.florisboard.dictate.dictateProxyConfig
+import dev.patrickgold.florisboard.dictate.provider.ChatRequest
 import dev.patrickgold.florisboard.dictate.provider.ConnectionCheck
 import dev.patrickgold.florisboard.dictate.provider.ConnectionCheckSample
 import dev.patrickgold.florisboard.dictate.provider.ConnectionCheckScope
@@ -813,6 +814,7 @@ internal fun ProviderEditorDialog(
                 effectivePreset.baseUrl,
                 apiKey.trim(),
                 transcriptionModel.trim(),
+                chatModel.trim(),
                 transcriptionViaChat,
                 trustUserCerts,
             ) {
@@ -820,9 +822,11 @@ internal fun ProviderEditorDialog(
                     preset = effectivePreset,
                     apiKey = apiKey,
                     transcriptionModel = transcriptionModel,
+                    chatModel = chatModel,
                     transcriptionViaChat = transcriptionViaChat,
                     trustUserCerts = trustUserCerts,
                     showTranscription = showTranscription,
+                    showRewording = showChat,
                 )
             }
             if (showTranscription) {
@@ -1044,9 +1048,11 @@ private fun ProviderCheckSection(
     preset: ProviderPreset,
     apiKey: String,
     transcriptionModel: String,
+    chatModel: String,
     transcriptionViaChat: Boolean,
     trustUserCerts: Boolean,
     showTranscription: Boolean,
+    showRewording: Boolean,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -1064,12 +1070,17 @@ private fun ProviderCheckSection(
 
     // Same rule the dictation path follows: what stands in the field, else the preset's default.
     val model = transcriptionModel.trim().ifBlank { preset.defaultTranscriptionModel.orEmpty() }
+    val rewordModel = chatModel.trim().ifBlank { preset.defaultChatModel.orEmpty() }
     // A provider with a key page wants a key; one without (Ollama, a server of one's own) is keyless by
     // design. The same question [ProviderAccount.isConfigured] asks, and answering it here turns a
     // confusing 401 — or ElevenLabs' "workspace 1anonymous1 not found" — into the one sentence that helps.
     val needsKey = preset.apiKeyUrl != null && apiKey.isBlank()
 
-    fun startCheck(transcription: Boolean, check: suspend (OpenAiCompatibleClient) -> ConnectionCheck) {
+    fun startCheck(
+        transcription: Boolean,
+        rewording: Boolean = false,
+        check: suspend (OpenAiCompatibleClient) -> ConnectionCheck,
+    ) {
         if (needsKey) {
             result = CheckOutcome(false, context.stringRes(R.string.dictate__providers_check_no_key), null)
             return
@@ -1090,7 +1101,7 @@ private fun ProviderCheckSection(
                 )
                 checkOutcome(context, check(client))
             } catch (e: Exception) {
-                failureOutcome(context, e, transcription)
+                failureOutcome(context, e, transcription, rewording)
             } finally {
                 running = false
             }
@@ -1116,6 +1127,29 @@ private fun ProviderCheckSection(
                                 model = model,
                                 language = ConnectionCheckSample.LANGUAGE,
                             )
+                        }
+                    }
+                },
+            )
+        }
+        // The rewording step on its own (issue: AssemblyAI LLM Gateway): one tiny chat request with the model
+        // and the effort a dictation would use, so a failing cleanup shows the provider's own words here
+        // instead of only "rewording failed" after a dictation. Costs a few tokens, hence a button of its own.
+        if (showRewording && rewordModel.isNotBlank()) {
+            UDivider()
+            UNavRow(
+                title = stringRes(R.string.dictate__providers_test_rewording),
+                onClick = {
+                    if (!running) {
+                        startCheck(transcription = false, rewording = true) { client ->
+                            val answer = client.complete(
+                                ChatRequest.ofUser(
+                                    rewordModel,
+                                    "Bereinige diesen diktierten Satz und gib nur ihn zurück: äh das ist ähm ein test",
+                                    reasoningEffort = preset.reasoningEffortWhenOff(rewordModel),
+                                ),
+                            ).text.trim()
+                            ConnectionCheck(ConnectionCheckScope.REWORDING, transcript = answer)
                         }
                     }
                 },
@@ -1159,6 +1193,12 @@ private fun checkOutcome(context: Context, check: ConnectionCheck): CheckOutcome
             ?: context.stringRes(R.string.dictate__providers_check_credentials_ok_nocount),
         detail = context.stringRes(R.string.dictate__providers_check_credentials_untested),
     )
+    ConnectionCheckScope.REWORDING -> CheckOutcome(
+        ok = true,
+        headline = context.stringRes(R.string.dictate__providers_check_rewording_ok),
+        detail = check.transcript?.takeIf { it.isNotBlank() }
+            ?.let { context.stringRes(R.string.dictate__providers_check_transcription_text, "text" to it) },
+    )
     // Keyless by design, so there is nothing to verify and the honest verdict is smaller, not bigger.
     ConnectionCheckScope.ENDPOINT -> CheckOutcome(
         ok = true,
@@ -1178,7 +1218,7 @@ private fun checkOutcome(context: Context, check: ConnectionCheck): CheckOutcome
  * failure followed by the provider's verbatim words — neither is enough alone: ours says what to change,
  * theirs names the model or the region that ours cannot know about.
  */
-private fun failureOutcome(context: Context, e: Exception, transcription: Boolean): CheckOutcome {
+private fun failureOutcome(context: Context, e: Exception, transcription: Boolean, rewording: Boolean = false): CheckOutcome {
     val kind = (e as? DictateApiException)?.kind ?: DictateApiException.Kind.UNKNOWN
     val advice = context.stringRes(
         when (kind) {
@@ -1197,7 +1237,9 @@ private fun failureOutcome(context: Context, e: Exception, transcription: Boolea
     return CheckOutcome(
         ok = false,
         headline = context.stringRes(
-            if (transcription) {
+            if (rewording) {
+                R.string.dictate__providers_check_failed_rewording
+            } else if (transcription) {
                 R.string.dictate__providers_check_failed_transcription
             } else {
                 R.string.dictate__providers_check_failed_connection
