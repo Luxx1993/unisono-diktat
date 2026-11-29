@@ -182,6 +182,71 @@ class OpenAiCompatibleClient(
             ("does not support" in m && ("thinking" in m || "reasoning" in m))
     }
 
+    /**
+     * The LLM Gateway's catalog (`GET v1/models`, public), as chat models for this account's region: only those
+     * served there, not retired, and not solely on a provider the account has to switch on first (Data Controls).
+     * The catalog's prices are handed to [ModelPrices] so the picker shows them too.
+     */
+    private suspend fun assemblyGatewayModels(): List<ModelInfo> {
+        val request = Request.Builder().url(chatBaseUrl + "models").get().build()
+        val root = json.parseToJsonElement(executeForBody(request, maxRetries = 1)) as? JsonObject ?: return emptyList()
+        val region = if (chatBaseUrl.contains(".eu.")) "eu" else "us"
+        val models = (root["data"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        return models.mapNotNull { m ->
+            val id = (m["id"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val retired = (m["retirement_date"] as? JsonPrimitive)?.contentOrNull?.let { it != "0" && it != "null" } ?: false
+            val regions = (m["available_regions"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            val providers = (m["providers"] as? JsonArray)
+                ?.mapNotNull { ((it as? JsonObject)?.get("id") as? JsonPrimitive)?.contentOrNull }.orEmpty()
+            if (retired || (regions != null && region !in regions)) return@mapNotNull null
+            if (providers.isNotEmpty() && providers.all { it in ASSEMBLY_GATEWAY_OPT_IN_PROVIDERS }) return@mapNotNull null
+            val pricing = m["pricing"] as? JsonObject
+            val global = pricing?.get("global") as? JsonObject
+            val usdIn = (global?.get("prompt") as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+            val usdOut = (global?.get("completions") as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+            // A request to the regional address stays in the region and pays its surcharge (0.1 = +10 %).
+            val surcharge = 1.0 + ((pricing?.get("regional_increase_percent") as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull() ?: 0.0)
+            if (usdIn != null && usdOut != null) {
+                ModelPrices.rememberLiveChatPrice(config.providerId ?: "assemblyai", id, usdIn * surcharge, usdOut * surcharge)
+            }
+            ModelInfo(id)
+        }
+    }
+
+    /**
+     * Hands the text-model prices a catalog carries to [ModelPrices], so the picker shows today's price rather
+     * than the table's. Three shapes are known, all in dollars: OpenRouter's `pricing.prompt`/`completion` per
+     * token, Together's `pricing.input`/`output` per million tokens, DeepInfra's `metadata.pricing.input_tokens`/
+     * `output_tokens` per million. Only text models count — a speech model's per-second price in the same fields
+     * would read as a token price — and a catalog with none of these leaves the table alone.
+     */
+    private fun rememberCatalogPrices(body: String) {
+        val providerId = config.providerId ?: return
+        val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return
+        fun num(o: JsonObject?, name: String) = (o?.get(name) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+        (root["data"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.forEach { m ->
+            val id = (m["id"] as? JsonPrimitive)?.contentOrNull ?: return@forEach
+            val outputs = ((m["architecture"] as? JsonObject)?.get("output_modalities") as? JsonArray)
+                ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            if (outputs != null && "text" !in outputs) return@forEach
+            val pricing = m["pricing"] as? JsonObject
+            val meta = (m["metadata"] as? JsonObject)?.get("pricing") as? JsonObject
+            val perMillion: Pair<Double, Double>? = when {
+                num(pricing, "prompt") != null && num(pricing, "completion") != null ->
+                    num(pricing, "prompt")!! * 1_000_000 to num(pricing, "completion")!! * 1_000_000
+                num(pricing, "input") != null && num(pricing, "output") != null ->
+                    num(pricing, "input")!! to num(pricing, "output")!!
+                num(meta, "input_tokens") != null && num(meta, "output_tokens") != null ->
+                    num(meta, "input_tokens")!! to num(meta, "output_tokens")!!
+                else -> null
+            }
+            // Negative is OpenRouter's "varies" marker (its auto router); nothing to show for it.
+            if (perMillion != null && perMillion.first >= 0 && perMillion.second >= 0) {
+                ModelPrices.rememberLiveChatPrice(providerId, id, perMillion.first, perMillion.second)
+            }
+        }
+    }
+
     /** True where chat goes to AssemblyAI's LLM Gateway rather than to [ProviderConfig.baseUrl] itself. */
     private val chatViaAssemblyGateway: Boolean
         get() = config.transcriptionApi == TranscriptionApi.ASSEMBLYAI_ASYNC
@@ -1213,6 +1278,13 @@ class OpenAiCompatibleClient(
         // list instead, and it is returned offline so the picker fills even on a train. That is fine for
         // a picker and was a lie as a connection test, which is why the test no longer comes through here
         // at all — see [checkCredentials] (#384).
+        // AssemblyAI: transcription models stay curated (it has no STT catalog), but the rewording models come
+        // live from the LLM Gateway's public catalog, so every model the account may use shows up, not three.
+        if (config.transcriptionApi == TranscriptionApi.ASSEMBLYAI_ASYNC) {
+            val stt = config.curatedModels.map { ModelInfo(it) }
+            val gateway = runCatching { assemblyGatewayModels() }.getOrDefault(emptyList())
+            return (stt + gateway).distinctBy { it.id }
+        }
         if (config.transcriptionApi in NO_MODELS_CATALOG_APIS) {
             // Azure's address is the user's own, so it is the one whose picker can be opened against an
             // endpoint that was never filled in. Nothing is fetched either way; this only refuses to
@@ -1283,6 +1355,7 @@ class OpenAiCompatibleClient(
                 .sortedBy { it.id.lowercase() }
         }
         val response = decode(ModelsResponseDto.serializer(), body)
+        rememberCatalogPrices(body)
         // Gemini's catalog reports ids as `models/gemini-…`; strip that prefix so the picker shows clean
         // ids that also work directly as the `model` field in both chat and generateContent calls.
         val stripPrefix = config.transcriptionApi == TranscriptionApi.GEMINI_GENERATE_CONTENT
@@ -2195,6 +2268,9 @@ class OpenAiCompatibleClient(
         /** Answer budget for AssemblyAI's LLM Gateway, whose own default (1000 tokens) is too short. */
         private const val ASSEMBLY_GATEWAY_MAX_TOKENS = 16_000
 
+        /** Gateway providers that are off until the account switches them on (assemblyai.com/docs/llm-gateway/providers). */
+        private val ASSEMBLY_GATEWAY_OPT_IN_PROVIDERS = setOf("fireworks", "digital_ocean", "typesafe", "inception_labs")
+
         /** The gateway's words when the account (a free one) may not use its models at all. */
         private const val ASSEMBLY_GATEWAY_NO_ACCESS = "does not have access to this LLM Gateway model"
 
@@ -2348,6 +2424,7 @@ class OpenAiCompatibleClient(
                 trustUserCerts = trustUserCerts,
                 curatedModels = (preset.curatedTranscriptionModels + preset.curatedChatModels).distinct(),
                 chatFallbackModel = preset.chatFallbackModel,
+                providerId = preset.id,
             )
         )
     }

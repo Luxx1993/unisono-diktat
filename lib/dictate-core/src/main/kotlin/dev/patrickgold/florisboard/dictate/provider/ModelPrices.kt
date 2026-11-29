@@ -119,11 +119,57 @@ object ModelPrices {
         "anthropic|claude-sonnet-4-6" to c(2.675, 13.3749),
         "anthropic|claude-sonnet-5" to c(1.7833, 8.9166),
         "anthropic|claude-sonnet-5-5" to c(1.7833, 8.9166),
-        // AssemblyAI's LLM Gateway: the providers' list prices plus 10 % for staying in the US or EU region,
-        // which a request to its regional address does (assemblyai.com/pricing, read 2026-11-27).
+        // AssemblyAI's LLM Gateway: every model of its catalog (llm-gateway.assemblyai.com/v1/models, read
+        // 2026-11-29) that is not retired, runs in the US or EU region and needs no opt-in provider. The
+        // catalog's own prices plus its regional surcharge (+10 %), which a request to the regional address
+        // pays. Only the fallback: once the picker has loaded the live catalog, its prices win (rememberLiveChatPrice).
+        "assemblyai|claude-haiku-4-5-20251001" to c(0.9808, 4.9041),
         "assemblyai|claude-haiku-5-5" to c(0.0981, 0.4904),
-        "assemblyai|claude-sonnet-5-5" to c(1.9616, 9.8083),
+        "assemblyai|claude-opus-4-6" to c(4.9041, 24.5207),
+        "assemblyai|claude-opus-4-7" to c(4.9041, 24.5207),
+        "assemblyai|claude-opus-4-8" to c(4.9041, 24.5207),
+        "assemblyai|claude-opus-5" to c(4.9041, 24.5207),
+        "assemblyai|claude-opus-5-5" to c(3.9233, 19.6166),
+        "assemblyai|claude-sonnet-4-5-20250929" to c(2.9425, 14.7124),
+        "assemblyai|claude-sonnet-4-6" to c(2.9425, 14.7124),
+        "assemblyai|claude-sonnet-5" to c(2.9425, 14.7124),
+        "assemblyai|claude-sonnet-5-5" to c(1.9617, 9.8083),
+        "assemblyai|gemini-2.5-flash" to c(0.2942, 2.4521),
+        "assemblyai|gemini-2.5-flash-lite" to c(0.0981, 0.3923),
+        "assemblyai|gemini-2.5-pro" to c(1.226, 9.8083),
+        "assemblyai|gemini-3.5-flash" to c(1.226, 8.8275),
         "assemblyai|gemini-3.5-flash-lite" to c(0.2942, 2.4521),
+        "assemblyai|gemini-3.6-flash" to c(1.4712, 7.3562),
+        "assemblyai|gemini-3.7-flash" to c(0.7356, 3.6781),
+        "assemblyai|gemini-3.8-flash" to c(0.7356, 3.6781),
+        "assemblyai|gemini-4-argon" to c(1.9617, 9.8083),
+        "assemblyai|gemini-4-carbon" to c(3.9233, 19.6166),
+        "assemblyai|gemini-4-hydrogen" to c(1.4712, 7.3562),
+        "assemblyai|gemini-4-neon" to c(2.9425, 14.7124),
+        "assemblyai|gemma-4-31b" to c(0.1248, 0.3567),
+        "assemblyai|gpt-5.1" to c(1.226, 9.8083),
+        "assemblyai|gpt-5.2" to c(1.7165, 13.7316),
+        "assemblyai|gpt-5.5" to c(4.9041, 29.4249),
+        "assemblyai|gpt-5.6-luna" to c(0.1962, 1.177),
+        "assemblyai|gpt-5.6-sol" to c(3.9233, 19.6166),
+        "assemblyai|gpt-5.6-terra" to c(1.9617, 11.77),
+        "assemblyai|gpt-6-astra" to c(9.8083, 49.0415),
+        "assemblyai|gpt-6-luna" to c(0.0981, 0.4904),
+        "assemblyai|gpt-6-sol" to c(1.9617, 9.8083),
+        "assemblyai|gpt-6.1-sol" to c(1.9617, 9.8083),
+        "assemblyai|gpt-6.1-terra" to c(0.9808, 4.9041),
+        "assemblyai|gpt-6.2-astra" to c(7.8466, 39.2332),
+        "assemblyai|gpt-6.2-sol" to c(1.9617, 9.8083),
+        "assemblyai|gpt-oss-120b" to c(0.1337, 0.535),
+        "assemblyai|gpt-oss-20b" to c(0.0624, 0.2675),
+        "assemblyai|grok-4.7" to c(1.9617, 5.885),
+        "assemblyai|kimi-k3" to c(2.9425, 14.7124),
+        "assemblyai|nemotron-3-nano-30b-a3b" to c(0.0535, 0.214),
+        "assemblyai|nemotron-3-super-120b-a12b" to c(0.1337, 0.5796),
+        "assemblyai|nemotron-nano-9b-v2" to c(0.0535, 0.2051),
+        "assemblyai|qwen3-32b" to c(0.1337, 0.535),
+        "assemblyai|qwen3-next-80b-a3b" to c(0.1337, 1.07),
+        "assemblyai|qwen3.5-4b-32k-fast" to c(0.0892, 0.4458),
         "cerebras|gpt-oss-120b" to c(0.3121, 0.6687),
         "cerebras|qwen-3.8-27b" to c(0.8827, 1.3286),
         "deepinfra|anthropic/claude-haiku-4-5" to c(0.8917, 4.4583),
@@ -260,7 +306,25 @@ object ModelPrices {
         "xai|grok-build-0.1" to c(0.8917, 1.7833),
     )
 
-    fun chatPrice(providerId: String, model: String): ChatPrice? = chat[key(providerId, model)]
+    fun chatPrice(providerId: String, model: String): ChatPrice? = liveChat[key(providerId, model)] ?: chat[key(providerId, model)]
+
+    /**
+     * Prices a provider's own catalog reports (AssemblyAI's LLM Gateway, OpenRouter, Together, DeepInfra), in
+     * dollars per 1M tokens, kept for this
+     * process. Fetched each time the model picker loads the catalog, they win over the table above, so a price
+     * change at the provider shows up without an app update; the table is the fallback until then (offline,
+     * right after a restart).
+     */
+    private val liveChat = java.util.concurrent.ConcurrentHashMap<String, ChatPrice>()
+
+    fun rememberLiveChatPrice(providerId: String, model: String, usdIn: Double, usdOut: Double) {
+        liveChat[key(providerId, model)] = c(round4(usdIn / USD_PER_EUR), round4(usdOut / USD_PER_EUR))
+    }
+
+    private fun round4(v: Double) = kotlin.math.round(v * 10_000) / 10_000
+
+    /** The rate every dollar price here is converted at (see the class comment). */
+    private const val USD_PER_EUR = 1.1215
 
     /**
      * What a router adds on top of the provider's price: OpenRouter passes prices through and takes 5.5 % when the

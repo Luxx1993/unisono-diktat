@@ -148,8 +148,16 @@ fun ModelPickerDialog(
         // the name heuristic (e.g. OpenRouter's mai-transcribe / parakeet / chirp).
         val audioForTranscription =
             if (kind == ModelKind.TRANSCRIPTION) audioModelIds + transcriptionModelIds else emptyList()
+        // A provider's own speech models are never rewording models, whatever their names say
+        // (AssemblyAI's universal-2 passes the name filter below).
+        val speechIds = if (kind == ModelKind.CHAT) {
+            (preset.curatedTranscriptionModels + preset.curatedRealtimeModels).map { it.lowercase() }.toSet()
+        } else {
+            emptySet()
+        }
         val live = fetched.filter {
-            matchesKind(it, liveKind) || (geminiStt && matchesKind(it, ModelKind.TRANSCRIPTION))
+            (matchesKind(it, liveKind) || (geminiStt && matchesKind(it, ModelKind.TRANSCRIPTION))) &&
+                it.lowercase() !in speechIds
         }
         (curated + audioForTranscription + live + current)
             .map { it.trim() }

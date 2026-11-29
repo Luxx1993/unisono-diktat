@@ -8,6 +8,8 @@ Quelle: die Preisseiten der Anbieter, abgerufen am 21.10.2026, aktualisiert am 1
 
 **Seit 27.11.2026:** AssemblyAI kann auch aufräumen, über sein LLM Gateway mit demselben Key (nur mit bezahltem AssemblyAI-Konto; ein Gratis-Konto transkribiert, bekommt beim Gateway aber keinen Zugriff). Die Preise sind die Listenpreise der Modellanbieter plus 10 % Regionaufschlag (Anfragen an die Adresse der USA oder der EU bleiben in dieser Region).
 
+**Live-Preise (seit 29.11.2026):** Bei AssemblyAI (LLM Gateway), OpenRouter, Together und DeepInfra holt die App die Preise der Text-Modelle beim Öffnen der Modellauswahl aus dem Katalog des Anbieters; sie gelten vor dieser Tabelle. Die übrigen Anbieter veröffentlichen keine Preise in ihrer Schnittstelle, dort gilt die Tabelle.
+
 ## Datei
 
 | Anbieter | Modell | €/h |
@@ -108,9 +110,53 @@ Ohne Preis: Groq llama-Modelle (nur auf Anfrage), SiliconFlow (die Preisseite ne
 | Anthropic | claude-sonnet-4-6 | 2,675 / 13,3749 |
 | Anthropic | claude-sonnet-5 | 1,7833 / 8,9166 |
 | Anthropic | claude-sonnet-5-5 | 1,7833 / 8,9166 |
+| AssemblyAI (LLM Gateway) | claude-haiku-4-5-20251001 | 0,9808 / 4,9041 |
 | AssemblyAI (LLM Gateway) | claude-haiku-5-5 | 0,0981 / 0,4904 |
-| AssemblyAI (LLM Gateway) | claude-sonnet-5-5 | 1,9616 / 9,8083 |
+| AssemblyAI (LLM Gateway) | claude-opus-4-6 | 4,9041 / 24,5207 |
+| AssemblyAI (LLM Gateway) | claude-opus-4-7 | 4,9041 / 24,5207 |
+| AssemblyAI (LLM Gateway) | claude-opus-4-8 | 4,9041 / 24,5207 |
+| AssemblyAI (LLM Gateway) | claude-opus-5 | 4,9041 / 24,5207 |
+| AssemblyAI (LLM Gateway) | claude-opus-5-5 | 3,9233 / 19,6166 |
+| AssemblyAI (LLM Gateway) | claude-sonnet-4-5-20250929 | 2,9425 / 14,7124 |
+| AssemblyAI (LLM Gateway) | claude-sonnet-4-6 | 2,9425 / 14,7124 |
+| AssemblyAI (LLM Gateway) | claude-sonnet-5 | 2,9425 / 14,7124 |
+| AssemblyAI (LLM Gateway) | claude-sonnet-5-5 | 1,9617 / 9,8083 |
+| AssemblyAI (LLM Gateway) | gemini-2.5-flash | 0,2942 / 2,4521 |
+| AssemblyAI (LLM Gateway) | gemini-2.5-flash-lite | 0,0981 / 0,3923 |
+| AssemblyAI (LLM Gateway) | gemini-2.5-pro | 1,226 / 9,8083 |
+| AssemblyAI (LLM Gateway) | gemini-3.5-flash | 1,226 / 8,8275 |
 | AssemblyAI (LLM Gateway) | gemini-3.5-flash-lite | 0,2942 / 2,4521 |
+| AssemblyAI (LLM Gateway) | gemini-3.6-flash | 1,4712 / 7,3562 |
+| AssemblyAI (LLM Gateway) | gemini-3.7-flash | 0,7356 / 3,6781 |
+| AssemblyAI (LLM Gateway) | gemini-3.8-flash | 0,7356 / 3,6781 |
+| AssemblyAI (LLM Gateway) | gemini-4-argon | 1,9617 / 9,8083 |
+| AssemblyAI (LLM Gateway) | gemini-4-carbon | 3,9233 / 19,6166 |
+| AssemblyAI (LLM Gateway) | gemini-4-hydrogen | 1,4712 / 7,3562 |
+| AssemblyAI (LLM Gateway) | gemini-4-neon | 2,9425 / 14,7124 |
+| AssemblyAI (LLM Gateway) | gemma-4-31b | 0,1248 / 0,3567 |
+| AssemblyAI (LLM Gateway) | gpt-5.1 | 1,226 / 9,8083 |
+| AssemblyAI (LLM Gateway) | gpt-5.2 | 1,7165 / 13,7316 |
+| AssemblyAI (LLM Gateway) | gpt-5.5 | 4,9041 / 29,4249 |
+| AssemblyAI (LLM Gateway) | gpt-5.6-luna | 0,1962 / 1,177 |
+| AssemblyAI (LLM Gateway) | gpt-5.6-sol | 3,9233 / 19,6166 |
+| AssemblyAI (LLM Gateway) | gpt-5.6-terra | 1,9617 / 11,77 |
+| AssemblyAI (LLM Gateway) | gpt-6-astra | 9,8083 / 49,0415 |
+| AssemblyAI (LLM Gateway) | gpt-6-luna | 0,0981 / 0,4904 |
+| AssemblyAI (LLM Gateway) | gpt-6-sol | 1,9617 / 9,8083 |
+| AssemblyAI (LLM Gateway) | gpt-6.1-sol | 1,9617 / 9,8083 |
+| AssemblyAI (LLM Gateway) | gpt-6.1-terra | 0,9808 / 4,9041 |
+| AssemblyAI (LLM Gateway) | gpt-6.2-astra | 7,8466 / 39,2332 |
+| AssemblyAI (LLM Gateway) | gpt-6.2-sol | 1,9617 / 9,8083 |
+| AssemblyAI (LLM Gateway) | gpt-oss-120b | 0,1337 / 0,535 |
+| AssemblyAI (LLM Gateway) | gpt-oss-20b | 0,0624 / 0,2675 |
+| AssemblyAI (LLM Gateway) | grok-4.7 | 1,9617 / 5,885 |
+| AssemblyAI (LLM Gateway) | kimi-k3 | 2,9425 / 14,7124 |
+| AssemblyAI (LLM Gateway) | nemotron-3-nano-30b-a3b | 0,0535 / 0,214 |
+| AssemblyAI (LLM Gateway) | nemotron-3-super-120b-a12b | 0,1337 / 0,5796 |
+| AssemblyAI (LLM Gateway) | nemotron-nano-9b-v2 | 0,0535 / 0,2051 |
+| AssemblyAI (LLM Gateway) | qwen3-32B | 0,1337 / 0,535 |
+| AssemblyAI (LLM Gateway) | qwen3-next-80b-a3b | 0,1337 / 1,07 |
+| AssemblyAI (LLM Gateway) | qwen3.5-4b-32k-fast | 0,0892 / 0,4458 |
 | Cerebras | gpt-oss-120b | 0,3121 / 0,6687 |
 | Cerebras | qwen-3.8-27b | 0,8827 / 1,3286 |
 | DeepInfra | anthropic/claude-haiku-4-5 | 0,8917 / 4,4583 |
