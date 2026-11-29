@@ -136,7 +136,9 @@ class AssemblyLlmGatewayTest : FunSpec({
                        "providers":[{"id":"vertex"}],"pricing":{"global":{"prompt":1.5,"completions":7.5},"regional_increase_percent":0.1}},
                       {"id":"gpt-5","retirement_date":1797638400,"available_regions":["us"],"providers":[{"id":"open_ai"}]},
                       {"id":"claude-opus-4-8","retirement_date":0,"available_regions":["eu"],"providers":[{"id":"bedrock"}]},
-                      {"id":"mercury-3","retirement_date":0,"available_regions":["us"],"providers":[{"id":"inception_labs"}]}
+                      {"id":"mercury-3","retirement_date":0,"available_regions":["us"],"providers":[{"id":"inception_labs"}]},
+                      {"id":"claude-haiku-5-5","retirement_date":0,"available_regions":["us","eu"],
+                       "providers":[{"id":"bedrock"}],"pricing":{"global":{"prompt":0.2,"completions":1.0},"regional_increase_percent":0.1}}
                     ]}""",
                 ),
             )
@@ -150,9 +152,11 @@ class AssemblyLlmGatewayTest : FunSpec({
             )
             val ids = client.listModels().map { it.id }
             server.takeRequest().path shouldBe "/v1/models"
-            ids shouldBe listOf("assemblyai-stt-3-7", "future-model-1")
+            ids shouldBe listOf("assemblyai-stt-3-7", "future-model-1", "claude-haiku-5-5")
             // $1.50 / $7.50 plus the 10 % regional surcharge, at 1.1215 $/€.
-            ModelPrices.chatPrice("assemblyai", "future-model-1") shouldBe ModelPrices.ChatPrice(1.4712, 7.3562, approx = true)
+            ModelPrices.chatPrice("assemblyai", "future-model-1") shouldBe ModelPrices.ChatPrice(1.4712, 7.3562)
+            // The catalog's current price wins over the table's (here: a doubled price at AssemblyAI).
+            ModelPrices.chatPrice("assemblyai", "claude-haiku-5-5") shouldBe ModelPrices.ChatPrice(0.1962, 0.9808)
         }
     }
 })

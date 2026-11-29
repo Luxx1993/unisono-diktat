@@ -122,7 +122,7 @@ object ModelPrices {
         // AssemblyAI's LLM Gateway: every model of its catalog (llm-gateway.assemblyai.com/v1/models, read
         // 2026-11-29) that is not retired, runs in the US or EU region and needs no opt-in provider. The
         // catalog's own prices plus its regional surcharge (+10 %), which a request to the regional address
-        // pays. Models added later get their price from the live catalog (see rememberLiveChatPrice).
+        // pays. Only the fallback: once the picker has loaded the live catalog, its prices win (rememberLiveChatPrice).
         "assemblyai|claude-haiku-4-5-20251001" to c(0.9808, 4.9041),
         "assemblyai|claude-haiku-5-5" to c(0.0981, 0.4904),
         "assemblyai|claude-opus-4-6" to c(4.9041, 24.5207),
@@ -306,16 +306,18 @@ object ModelPrices {
         "xai|grok-build-0.1" to c(0.8917, 1.7833),
     )
 
-    fun chatPrice(providerId: String, model: String): ChatPrice? = chat[key(providerId, model)] ?: liveChat[key(providerId, model)]
+    fun chatPrice(providerId: String, model: String): ChatPrice? = liveChat[key(providerId, model)] ?: chat[key(providerId, model)]
 
     /**
      * Prices a provider's own catalog reports (AssemblyAI's LLM Gateway), in dollars per 1M tokens, kept for this
-     * process. The listed table above wins where it has the model; this only fills the rest of a live catalog.
+     * process. Fetched each time the model picker loads the catalog, they win over the table above, so a price
+     * change at the provider shows up without an app update; the table is the fallback until then (offline,
+     * right after a restart).
      */
     private val liveChat = java.util.concurrent.ConcurrentHashMap<String, ChatPrice>()
 
     fun rememberLiveChatPrice(providerId: String, model: String, usdIn: Double, usdOut: Double) {
-        liveChat[key(providerId, model)] = c(round4(usdIn / USD_PER_EUR), round4(usdOut / USD_PER_EUR), approx = true)
+        liveChat[key(providerId, model)] = c(round4(usdIn / USD_PER_EUR), round4(usdOut / USD_PER_EUR))
     }
 
     private fun round4(v: Double) = kotlin.math.round(v * 10_000) / 10_000
