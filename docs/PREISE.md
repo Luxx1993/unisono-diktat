@@ -6,7 +6,7 @@ Quelle: die Preisseiten der Anbieter, abgerufen am 21.10.2026, aktualisiert am 1
 
 **Stand 19.11.2026:** neu sind AssemblyAI-STT-3.7 (Datei) und 3.7-Realtime (Universal-3.5 Pro ist abgekündigt, Universal-Streaming ersetzt), ElevenLabs Scribe v3 und v3 Live (Scribe v2 ist günstiger geworden), xAI Grok STT 2.0 (OpenRouter), OpenAI GPT-6.2, Google Gemini 4 Carbon, Neon und Hydrogen sowie Claude Fable 5.2. Deepgram hat für Echtzeit wieder Aktionspreise (ohne Enddatum). Gemini 4 Argon und Carbon kosten ab 01.12.2026 das Doppelte; Gemini 2.5 Pro und Flash sind abgekündigt.
 
-**Seit 27.11.2026:** AssemblyAI kann auch aufräumen, über sein LLM Gateway mit demselben Key. Die Preise sind die Listenpreise der Modellanbieter plus 10 % Regionaufschlag (Anfragen an die Adresse der USA oder der EU bleiben in dieser Region).
+**Seit 27.11.2026:** AssemblyAI kann auch aufräumen, über sein LLM Gateway mit demselben Key (nur mit bezahltem AssemblyAI-Konto; ein Gratis-Konto transkribiert, bekommt beim Gateway aber keinen Zugriff). Die Preise sind die Listenpreise der Modellanbieter plus 10 % Regionaufschlag (Anfragen an die Adresse der USA oder der EU bleiben in dieser Region).
 
 ## Datei
 

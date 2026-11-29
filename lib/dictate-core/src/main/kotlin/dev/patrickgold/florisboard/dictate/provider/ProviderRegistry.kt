@@ -573,6 +573,8 @@ object ProviderRegistry {
      * an OpenAI-compatible `chat/completions` on its own host (see [assemblyLlmGatewayBaseUrl]) that takes the
      * same key and bills Claude, Gemini and others at the providers' list prices (Claude via AWS Bedrock;
      * +10 % when kept in the US or EU region). One key and one balance for transcription and cleanup.
+     * The gateway needs a paid AssemblyAI account; a free one transcribes but gets "does not have access to
+     * this LLM Gateway model" for every model, which the client turns into a plain sentence.
      */
     val ASSEMBLYAI = ProviderPreset(
         id = "assemblyai",

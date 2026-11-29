@@ -215,6 +215,17 @@ class OpenAiCompatibleClient(
         return try {
             completeOnceWith(request, plain = false)
         } catch (e: DictateApiException) {
+            // A free AssemblyAI account may transcribe but not use the gateway's models (confirmed by the
+            // user, 2026-11-29): no request shape changes that, so say what to do instead of retrying.
+            if (e.message?.contains(ASSEMBLY_GATEWAY_NO_ACCESS, ignoreCase = true) == true) {
+                throw DictateApiException(
+                    DictateApiException.Kind.QUOTA_EXCEEDED,
+                    "AssemblyAI: Die Text-Modelle (LLM Gateway) gibt es nur mit bezahltem Konto. Zum Aufräumen " +
+                        "einen anderen Anbieter wählen oder das AssemblyAI-Konto aufladen. (${e.message})",
+                    e,
+                    httpStatus = e.httpStatus,
+                )
+            }
             // AssemblyAI's gateway answers "invalid request body" when it rejects one of the optional
             // fields (fallbacks, reasoning_effort, a max_tokens above what it allows). A cleanup must not
             // fail over an extra, so the request goes again as the documented minimum: model and messages.
@@ -2183,6 +2194,9 @@ class OpenAiCompatibleClient(
 
         /** Answer budget for AssemblyAI's LLM Gateway, whose own default (1000 tokens) is too short. */
         private const val ASSEMBLY_GATEWAY_MAX_TOKENS = 16_000
+
+        /** The gateway's words when the account (a free one) may not use its models at all. */
+        private const val ASSEMBLY_GATEWAY_NO_ACCESS = "does not have access to this LLM Gateway model"
 
         /** The plain retry's budget: well inside every model's limit, still far above the gateway's 1000. */
         private const val ASSEMBLY_GATEWAY_PLAIN_MAX_TOKENS = 8_000

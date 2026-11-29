@@ -104,4 +104,27 @@ class AssemblyLlmGatewayTest : FunSpec({
             (client.lastRecoveredError ?: "") shouldContain "fallbacks: not allowed"
         }
     }
+    test("a free account gets the plain-language reason and no pointless retry") {
+        MockWebServer().use { server ->
+            server.enqueue(
+                MockResponse().setResponseCode(400).setBody(
+                    """{"code":400,"message":"invalid request body","request_id":"r",""" +
+                        """"metadata":{"errors":["Your account does not have access to this LLM Gateway model"]}}""",
+                ),
+            )
+            val client = OpenAiCompatibleClient(
+                ProviderConfig(
+                    baseUrl = server.url("/").toString(),
+                    apiKey = "aai-key",
+                    transcriptionApi = TranscriptionApi.ASSEMBLYAI_ASYNC,
+                ),
+            )
+            val error = io.kotest.assertions.throwables.shouldThrow<DictateApiException> {
+                client.complete(ChatRequest.ofUser("claude-haiku-5-5", "x"))
+            }
+            error.kind shouldBe DictateApiException.Kind.QUOTA_EXCEEDED
+            (error.message ?: "") shouldContain "nur mit bezahltem Konto"
+            server.requestCount shouldBe 1
+        }
+    }
 })
