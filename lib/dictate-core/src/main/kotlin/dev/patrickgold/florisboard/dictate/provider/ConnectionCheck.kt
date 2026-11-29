@@ -39,6 +39,9 @@ enum class ConnectionCheckScope {
      * account's quota all had to hold for it.
      */
     TRANSCRIPTION,
+
+    /** The chat endpoint answered a small rewording request with text, using the model a dictation would. */
+    REWORDING,
 }
 
 /**

@@ -3946,8 +3946,13 @@ object DictateController {
         val failure = swallowedRewording ?: return false
         swallowedRewording = null
         if (outputTarget == OutputTarget.RECOGNITION_SERVICE) return false
+        // The provider's own words go into the notice itself, shortened: the floating button shows the
+        // message but offers no way to open the detail, and "rewording failed" alone says nothing to act on.
+        val reason = failure.message?.trim()?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotBlank() }
+            ?.let { if (it.length > 140) it.take(140) + "…" else it }
         _state.value = UiState.Error(
-            message = context.getString(R.string.dictate__notice_rewording_failed),
+            message = context.getString(R.string.dictate__notice_rewording_failed) +
+                (reason?.let { "\n$it" } ?: ""),
             kind = (failure as? DictateApiException)?.kind,
             action = ErrorAction.NONE,
             detail = failure.message?.takeIf { it.isNotBlank() },

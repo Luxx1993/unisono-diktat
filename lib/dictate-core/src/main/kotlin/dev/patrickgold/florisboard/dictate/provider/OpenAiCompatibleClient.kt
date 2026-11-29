@@ -182,18 +182,77 @@ class OpenAiCompatibleClient(
             ("does not support" in m && ("thinking" in m || "reasoning" in m))
     }
 
+    /** True where chat goes to AssemblyAI's LLM Gateway rather than to [ProviderConfig.baseUrl] itself. */
+    private val chatViaAssemblyGateway: Boolean
+        get() = config.transcriptionApi == TranscriptionApi.ASSEMBLYAI_ASYNC
+
+    /** Where `chat/completions` lives: the base URL, or for AssemblyAI the LLM Gateway of the same region. */
+    private val chatBaseUrl: String
+        get() = if (chatViaAssemblyGateway) {
+            ProviderRegistry.assemblyLlmGatewayBaseUrl(config.normalizedBaseUrl)
+        } else {
+            config.normalizedBaseUrl
+        }
+
+    /** Headers for a chat call: Bearer everywhere, AssemblyAI's raw key for its gateway, as its docs show. */
+    private fun chatHeaders(): Headers = if (chatViaAssemblyGateway) {
+        Headers.Builder().add("Authorization", config.apiKey).build()
+    } else {
+        authHeaders()
+    }
+
+    /**
+     * Set when the gateway refused the full request as an invalid body and the plain one went through
+     * (see [completeOnce]); null otherwise. For the provider test, which shows what was refused.
+     */
+    @Volatile
+    var lastRecoveredError: String? = null
+        private set
+
     private suspend fun completeOnce(request: ChatRequest): Completion {
+        if (!chatViaAssemblyGateway) return completeOnceWith(request, plain = false)
+        lastRecoveredError = null
+        return try {
+            completeOnceWith(request, plain = false)
+        } catch (e: DictateApiException) {
+            // A free AssemblyAI account may transcribe but not use the gateway's models (confirmed by the
+            // user, 2026-11-29): no request shape changes that, so say what to do instead of retrying.
+            if (e.message?.contains(ASSEMBLY_GATEWAY_NO_ACCESS, ignoreCase = true) == true) {
+                throw DictateApiException(
+                    DictateApiException.Kind.QUOTA_EXCEEDED,
+                    "AssemblyAI: Die Text-Modelle (LLM Gateway) gibt es nur mit bezahltem Konto. Zum Aufräumen " +
+                        "einen anderen Anbieter wählen oder das AssemblyAI-Konto aufladen. (${e.message})",
+                    e,
+                    httpStatus = e.httpStatus,
+                )
+            }
+            // AssemblyAI's gateway answers "invalid request body" when it rejects one of the optional
+            // fields (fallbacks, reasoning_effort, a max_tokens above what it allows). A cleanup must not
+            // fail over an extra, so the request goes again as the documented minimum: model and messages.
+            if (e.httpStatus != 400 || e.message?.contains("invalid request body", ignoreCase = true) != true) throw e
+            completeOnceWith(request, plain = true).also { lastRecoveredError = e.message }
+        }
+    }
+
+    private suspend fun completeOnceWith(request: ChatRequest, plain: Boolean): Completion {
         val dto = ChatCompletionRequestDto(
             model = request.model,
             messages = request.messages.map { MessageDto(it.role.wire, it.content) },
             temperature = request.temperature,
-            maxTokens = request.maxTokens,
-            reasoningEffort = request.reasoningEffort,
+            // The gateway caps an answer at 1000 tokens unless told otherwise, which cuts off a long
+            // dictation mid-sentence; the other providers answer up to the model's own limit.
+            maxTokens = request.maxTokens
+                ?: if (chatViaAssemblyGateway) (if (plain) ASSEMBLY_GATEWAY_PLAIN_MAX_TOKENS else ASSEMBLY_GATEWAY_MAX_TOKENS) else null,
+            reasoningEffort = request.reasoningEffort.takeUnless { plain },
+            // The gateway retries on this model by itself when the chosen one fails; never the model onto itself.
+            fallbacks = config.chatFallbackModel
+                ?.takeIf { chatViaAssemblyGateway && !plain && it != request.model }
+                ?.let { listOf(FallbackDto(it)) },
         )
         val payload = json.encodeToString(ChatCompletionRequestDto.serializer(), dto)
         val httpRequest = Request.Builder()
-            .url(config.normalizedBaseUrl + "chat/completions")
-            .headers(authHeaders())
+            .url(chatBaseUrl + "chat/completions")
+            .headers(chatHeaders())
             .post(payload.toRequestBody(JSON_MEDIA_TYPE))
             .build()
         val body = executeForBody(httpRequest)
@@ -1517,6 +1576,18 @@ class OpenAiCompatibleClient(
             ?.let { sentence ->
                 return ErrorBodyDto(message = sentence.content, code = (root["code"] as? JsonPrimitive)?.contentOrNull)
             }
+        // AssemblyAI's LLM Gateway: `{"code":400,"message":"invalid request body","metadata":{"errors":[…]}}`.
+        // The sentence alone names no field; the list under metadata does, so it travels with the message.
+        val gatewayErrors = ((root?.get("metadata") as? JsonObject)?.get("errors") as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf { e -> e.isNotBlank() } }
+            .orEmpty()
+        val flatMessage = (root?.get("message") as? JsonPrimitive)?.contentOrNull
+        if (flatMessage != null && gatewayErrors.isNotEmpty()) {
+            return ErrorBodyDto(
+                message = flatMessage + ": " + gatewayErrors.joinToString("; "),
+                code = (root["code"] as? JsonPrimitive)?.contentOrNull,
+            )
+        }
         return runCatching {
             val soniox = json.decodeFromString(SonioxErrorDto.serializer(), body)
             if (soniox.message.isNullOrBlank() && soniox.errorType.isNullOrBlank()) {
@@ -1643,7 +1714,11 @@ class OpenAiCompatibleClient(
         @SerialName("max_tokens") val maxTokens: Int? = null,
         // Omitted when null (encodeDefaults = false), so non-reasoning models are unaffected (issue #141).
         @SerialName("reasoning_effort") val reasoningEffort: String? = null,
+        val fallbacks: List<FallbackDto>? = null,
     )
+
+    @Serializable
+    private data class FallbackDto(val model: String)
 
     @Serializable
     private data class MessageDto(val role: String, val content: String)
@@ -2117,6 +2192,15 @@ class OpenAiCompatibleClient(
         private const val SONIOX_POLL_INTERVAL_MS = 1500L
         private const val SONIOX_POLL_TIMEOUT_MS = 300_000L
 
+        /** Answer budget for AssemblyAI's LLM Gateway, whose own default (1000 tokens) is too short. */
+        private const val ASSEMBLY_GATEWAY_MAX_TOKENS = 16_000
+
+        /** The gateway's words when the account (a free one) may not use its models at all. */
+        private const val ASSEMBLY_GATEWAY_NO_ACCESS = "does not have access to this LLM Gateway model"
+
+        /** The plain retry's budget: well inside every model's limit, still far above the gateway's 1000. */
+        private const val ASSEMBLY_GATEWAY_PLAIN_MAX_TOKENS = 8_000
+
         /** The Gladia model that needs a pinned language (see [transcribeGladia]). */
         private const val GLADIA_SOLARIA_3 = "solaria-3"
 
@@ -2263,6 +2347,7 @@ class OpenAiCompatibleClient(
                 useChatAudio = useChatAudio,
                 trustUserCerts = trustUserCerts,
                 curatedModels = (preset.curatedTranscriptionModels + preset.curatedChatModels).distinct(),
+                chatFallbackModel = preset.chatFallbackModel,
             )
         )
     }
