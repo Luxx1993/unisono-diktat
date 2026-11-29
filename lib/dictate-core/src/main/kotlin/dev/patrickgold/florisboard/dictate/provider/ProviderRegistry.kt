@@ -582,7 +582,7 @@ object ProviderRegistry {
         baseUrl = "https://api.assemblyai.com/",
         capabilities = CHAT_AND_STT,
         transcriptionApi = TranscriptionApi.ASSEMBLYAI_ASYNC,
-        supportsDynamicModels = false,
+        supportsDynamicModels = true, // the LLM Gateway catalog, see OpenAiCompatibleClient.listModels
         // `/app/api-keys` was the old dashboard and now lands on a bare login. Same 200-for-anything
         // problem as Deepgram, so again their own words: AssemblyAI's support article on getting a key
         // names this URL (support.assemblyai.com, read 2026-09-21).

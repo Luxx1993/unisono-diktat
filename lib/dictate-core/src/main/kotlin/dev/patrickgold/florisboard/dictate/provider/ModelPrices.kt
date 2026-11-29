@@ -260,7 +260,22 @@ object ModelPrices {
         "xai|grok-build-0.1" to c(0.8917, 1.7833),
     )
 
-    fun chatPrice(providerId: String, model: String): ChatPrice? = chat[key(providerId, model)]
+    fun chatPrice(providerId: String, model: String): ChatPrice? = chat[key(providerId, model)] ?: liveChat[key(providerId, model)]
+
+    /**
+     * Prices a provider's own catalog reports (AssemblyAI's LLM Gateway), in dollars per 1M tokens, kept for this
+     * process. The listed table above wins where it has the model; this only fills the rest of a live catalog.
+     */
+    private val liveChat = java.util.concurrent.ConcurrentHashMap<String, ChatPrice>()
+
+    fun rememberLiveChatPrice(providerId: String, model: String, usdIn: Double, usdOut: Double) {
+        liveChat[key(providerId, model)] = c(round4(usdIn / USD_PER_EUR), round4(usdOut / USD_PER_EUR), approx = true)
+    }
+
+    private fun round4(v: Double) = kotlin.math.round(v * 10_000) / 10_000
+
+    /** The rate every dollar price here is converted at (see the class comment). */
+    private const val USD_PER_EUR = 1.1215
 
     /**
      * What a router adds on top of the provider's price: OpenRouter passes prices through and takes 5.5 % when the

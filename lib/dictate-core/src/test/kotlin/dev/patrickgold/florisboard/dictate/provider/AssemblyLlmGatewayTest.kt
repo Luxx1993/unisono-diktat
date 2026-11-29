@@ -127,4 +127,32 @@ class AssemblyLlmGatewayTest : FunSpec({
             server.requestCount shouldBe 1
         }
     }
+    test("the rewording models come from the gateway catalog, filtered to what the account can use") {
+        MockWebServer().use { server ->
+            server.enqueue(
+                MockResponse().setResponseCode(200).setBody(
+                    """{"data":[
+                      {"id":"gemini-4-hydrogen","retirement_date":0,"available_regions":["us","eu"],
+                       "providers":[{"id":"vertex"}],"pricing":{"global":{"prompt":1.5,"completions":7.5},"regional_increase_percent":0.1}},
+                      {"id":"gpt-5","retirement_date":1797638400,"available_regions":["us"],"providers":[{"id":"open_ai"}]},
+                      {"id":"claude-opus-4-8","retirement_date":0,"available_regions":["eu"],"providers":[{"id":"bedrock"}]},
+                      {"id":"mercury-3","retirement_date":0,"available_regions":["us"],"providers":[{"id":"inception_labs"}]}
+                    ]}""",
+                ),
+            )
+            val client = OpenAiCompatibleClient(
+                ProviderConfig(
+                    baseUrl = server.url("/").toString(),
+                    apiKey = "aai-key",
+                    transcriptionApi = TranscriptionApi.ASSEMBLYAI_ASYNC,
+                    curatedModels = listOf("assemblyai-stt-3-7"),
+                ),
+            )
+            val ids = client.listModels().map { it.id }
+            server.takeRequest().path shouldBe "/v1/models"
+            ids shouldBe listOf("assemblyai-stt-3-7", "gemini-4-hydrogen")
+            // $1.50 / $7.50 plus the 10 % regional surcharge, at 1.1215 $/€.
+            ModelPrices.chatPrice("assemblyai", "gemini-4-hydrogen") shouldBe ModelPrices.ChatPrice(1.4712, 7.3562, approx = true)
+        }
+    }
 })
