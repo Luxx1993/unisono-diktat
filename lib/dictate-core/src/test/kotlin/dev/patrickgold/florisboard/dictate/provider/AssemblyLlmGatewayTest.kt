@@ -132,7 +132,7 @@ class AssemblyLlmGatewayTest : FunSpec({
             server.enqueue(
                 MockResponse().setResponseCode(200).setBody(
                     """{"data":[
-                      {"id":"gemini-4-hydrogen","retirement_date":0,"available_regions":["us","eu"],
+                      {"id":"future-model-1","retirement_date":0,"available_regions":["us","eu"],
                        "providers":[{"id":"vertex"}],"pricing":{"global":{"prompt":1.5,"completions":7.5},"regional_increase_percent":0.1}},
                       {"id":"gpt-5","retirement_date":1797638400,"available_regions":["us"],"providers":[{"id":"open_ai"}]},
                       {"id":"claude-opus-4-8","retirement_date":0,"available_regions":["eu"],"providers":[{"id":"bedrock"}]},
@@ -150,9 +150,9 @@ class AssemblyLlmGatewayTest : FunSpec({
             )
             val ids = client.listModels().map { it.id }
             server.takeRequest().path shouldBe "/v1/models"
-            ids shouldBe listOf("assemblyai-stt-3-7", "gemini-4-hydrogen")
+            ids shouldBe listOf("assemblyai-stt-3-7", "future-model-1")
             // $1.50 / $7.50 plus the 10 % regional surcharge, at 1.1215 $/€.
-            ModelPrices.chatPrice("assemblyai", "gemini-4-hydrogen") shouldBe ModelPrices.ChatPrice(1.4712, 7.3562, approx = true)
+            ModelPrices.chatPrice("assemblyai", "future-model-1") shouldBe ModelPrices.ChatPrice(1.4712, 7.3562, approx = true)
         }
     }
 })
