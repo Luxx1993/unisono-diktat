@@ -8,6 +8,8 @@ Quelle: die Preisseiten der Anbieter, abgerufen am 21.10.2026, aktualisiert am 1
 
 **Seit 27.11.2026:** AssemblyAI kann auch aufräumen, über sein LLM Gateway mit demselben Key (nur mit bezahltem AssemblyAI-Konto; ein Gratis-Konto transkribiert, bekommt beim Gateway aber keinen Zugriff). Die Preise sind die Listenpreise der Modellanbieter plus 10 % Regionaufschlag (Anfragen an die Adresse der USA oder der EU bleiben in dieser Region).
 
+**Live-Preise (seit 29.11.2026):** Bei AssemblyAI (LLM Gateway), OpenRouter, Together und DeepInfra holt die App die Preise der Text-Modelle beim Öffnen der Modellauswahl aus dem Katalog des Anbieters; sie gelten vor dieser Tabelle. Die übrigen Anbieter veröffentlichen keine Preise in ihrer Schnittstelle, dort gilt die Tabelle.
+
 ## Datei
 
 | Anbieter | Modell | €/h |

@@ -207,9 +207,43 @@ class OpenAiCompatibleClient(
             // A request to the regional address stays in the region and pays its surcharge (0.1 = +10 %).
             val surcharge = 1.0 + ((pricing?.get("regional_increase_percent") as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull() ?: 0.0)
             if (usdIn != null && usdOut != null) {
-                ModelPrices.rememberLiveChatPrice("assemblyai", id, usdIn * surcharge, usdOut * surcharge)
+                ModelPrices.rememberLiveChatPrice(config.providerId ?: "assemblyai", id, usdIn * surcharge, usdOut * surcharge)
             }
             ModelInfo(id)
+        }
+    }
+
+    /**
+     * Hands the text-model prices a catalog carries to [ModelPrices], so the picker shows today's price rather
+     * than the table's. Three shapes are known, all in dollars: OpenRouter's `pricing.prompt`/`completion` per
+     * token, Together's `pricing.input`/`output` per million tokens, DeepInfra's `metadata.pricing.input_tokens`/
+     * `output_tokens` per million. Only text models count — a speech model's per-second price in the same fields
+     * would read as a token price — and a catalog with none of these leaves the table alone.
+     */
+    private fun rememberCatalogPrices(body: String) {
+        val providerId = config.providerId ?: return
+        val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return
+        fun num(o: JsonObject?, name: String) = (o?.get(name) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+        (root["data"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.forEach { m ->
+            val id = (m["id"] as? JsonPrimitive)?.contentOrNull ?: return@forEach
+            val outputs = ((m["architecture"] as? JsonObject)?.get("output_modalities") as? JsonArray)
+                ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            if (outputs != null && "text" !in outputs) return@forEach
+            val pricing = m["pricing"] as? JsonObject
+            val meta = (m["metadata"] as? JsonObject)?.get("pricing") as? JsonObject
+            val perMillion: Pair<Double, Double>? = when {
+                num(pricing, "prompt") != null && num(pricing, "completion") != null ->
+                    num(pricing, "prompt")!! * 1_000_000 to num(pricing, "completion")!! * 1_000_000
+                num(pricing, "input") != null && num(pricing, "output") != null ->
+                    num(pricing, "input")!! to num(pricing, "output")!!
+                num(meta, "input_tokens") != null && num(meta, "output_tokens") != null ->
+                    num(meta, "input_tokens")!! to num(meta, "output_tokens")!!
+                else -> null
+            }
+            // Negative is OpenRouter's "varies" marker (its auto router); nothing to show for it.
+            if (perMillion != null && perMillion.first >= 0 && perMillion.second >= 0) {
+                ModelPrices.rememberLiveChatPrice(providerId, id, perMillion.first, perMillion.second)
+            }
         }
     }
 
@@ -1321,6 +1355,7 @@ class OpenAiCompatibleClient(
                 .sortedBy { it.id.lowercase() }
         }
         val response = decode(ModelsResponseDto.serializer(), body)
+        rememberCatalogPrices(body)
         // Gemini's catalog reports ids as `models/gemini-…`; strip that prefix so the picker shows clean
         // ids that also work directly as the `model` field in both chat and generateContent calls.
         val stripPrefix = config.transcriptionApi == TranscriptionApi.GEMINI_GENERATE_CONTENT
@@ -2389,6 +2424,7 @@ class OpenAiCompatibleClient(
                 trustUserCerts = trustUserCerts,
                 curatedModels = (preset.curatedTranscriptionModels + preset.curatedChatModels).distinct(),
                 chatFallbackModel = preset.chatFallbackModel,
+                providerId = preset.id,
             )
         )
     }

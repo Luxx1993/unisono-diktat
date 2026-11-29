@@ -77,6 +77,8 @@ data class ProviderConfig(
     val curatedModels: List<String> = emptyList(),
     /** See [ProviderPreset.chatFallbackModel]: sent as the gateway's fallback with every chat request. */
     val chatFallbackModel: String? = null,
+    /** The registry id ([ProviderPreset.id]) the prices a live catalog carries are filed under; null for none. */
+    val providerId: String? = null,
 ) {
     /** Base URL guaranteed to end with a single trailing slash. */
     val normalizedBaseUrl: String

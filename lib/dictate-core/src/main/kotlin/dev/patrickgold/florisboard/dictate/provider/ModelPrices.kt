@@ -309,7 +309,8 @@ object ModelPrices {
     fun chatPrice(providerId: String, model: String): ChatPrice? = liveChat[key(providerId, model)] ?: chat[key(providerId, model)]
 
     /**
-     * Prices a provider's own catalog reports (AssemblyAI's LLM Gateway), in dollars per 1M tokens, kept for this
+     * Prices a provider's own catalog reports (AssemblyAI's LLM Gateway, OpenRouter, Together, DeepInfra), in
+     * dollars per 1M tokens, kept for this
      * process. Fetched each time the model picker loads the catalog, they win over the table above, so a price
      * change at the provider shows up without an app update; the table is the fallback until then (offline,
      * right after a restart).
