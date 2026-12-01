@@ -49,10 +49,15 @@ object DictatePromptDefaults {
      * (a quote, a sign-off), where there is nothing else to follow. An explicit "translate to X" still
      * wins over both.
      */
+    /** The line that sets the dictated text off from instruction and rules in a rewording request. */
+    const val REWORDING_TEXT_DIVIDER = "-----"
+
     const val REWORDING_BE_PRECISE =
         "Be accurate with your output. Only output exactly what the user has asked for above. Do not " +
             "add any text before or after the actual output. Write the output in the same language as " +
             "the text you were given, even if this instruction is written in a different language. " +
+            "The text is everything after the line \"$REWORDING_TEXT_DIVIDER\"; its language decides " +
+            "the language of your output, not the language of the instruction. " +
             "Only when no text was given, use the language of the instruction. Never translate unless " +
             "this is explicitly requested: words or passages in another language (English terms in a " +
             "German text, for example) stay exactly as they were. If a different output language is " +

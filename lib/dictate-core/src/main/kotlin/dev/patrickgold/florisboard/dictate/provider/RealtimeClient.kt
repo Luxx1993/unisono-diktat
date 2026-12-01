@@ -809,16 +809,16 @@ private class GeminiRealtimeSession(
  *    `transcription.done` (`text` is the whole transcript), or `error`;
  *  - the client ends the dictation with `input_audio.flush` and then `input_audio.end`.
  * The model query parameter is required — without it the handshake is refused, which is what the 403 in
- * issue #128 was. A chosen dictation language goes into `session.update` as `session.language` (two-letter
- * ISO 639-1, docs "Realtime" 2026-12); only "detect" leaves it to the model. Unpinned, the model's own guess
- * turned German speech into English text in a live test (2026-12-01), which the rewording then translated
- * back. Diarization is not asked for.
+ * issue #128 was. The language is not sent: the realtime model detects it, and that is wanted — English
+ * audio came out as correct English text with German set as the dictation language (live test 2026-12-01).
+ * `session.language` exists, but pinning it would force every dictation into that one language. Diarization
+ * does not work in realtime (Mistral's docs), and none is asked for.
  */
 internal class MistralRealtimeSession(
     private val client: OkHttpClient,
     private val apiKey: String,
     private val model: String,
-    private val language: String?,
+    @Suppress("unused") private val language: String?,
     private val callbacks: RealtimeCallbacks,
     /** The socket address without its query — Mistral's own, except in tests. */
     private val endpoint: String = URL,
@@ -887,8 +887,6 @@ internal class MistralRealtimeSession(
                 put("encoding", "pcm_s16le")
                 put("sample_rate", 16_000)
             })
-            language?.takeIf { it.isNotBlank() && it != "detect" }?.substringBefore('-')?.lowercase()
-                ?.let { put("language", it) }
         })
     }.toString()
 

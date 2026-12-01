@@ -87,7 +87,7 @@ class MistralRealtimeTest : FunSpec({
             session.sendAudio(byteArrayOf(1, 0, 0, 1), 4)
 
             received.poll(5, TimeUnit.SECONDS) shouldBe
-                """{"type":"session.update","session":{"audio_format":{"encoding":"pcm_s16le","sample_rate":16000},"language":"de"}}"""
+                """{"type":"session.update","session":{"audio_format":{"encoding":"pcm_s16le","sample_rate":16000}}}"""
             received.poll(5, TimeUnit.SECONDS) shouldBe
                 """{"type":"input_audio.append","audio":"AQAAAQ=="}"""
 
@@ -107,16 +107,6 @@ class MistralRealtimeTest : FunSpec({
         } finally {
             server.shutdown()
         }
-    }
-
-    test("the dictation language is pinned as a two-letter code; detect leaves it to the model") {
-        fun update(language: String?) = MistralRealtimeSession(
-            client = OkHttpClient(), apiKey = "k", model = "m", language = language, callbacks = Recorder(),
-        ).sessionUpdate()
-
-        update("de-DE") shouldContain """"language":"de""""
-        update("detect").contains("language") shouldBe false
-        update(null).contains("language") shouldBe false
     }
 
     test("an error event ends the session with the reason") {
