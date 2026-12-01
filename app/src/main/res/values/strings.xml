@@ -858,7 +858,7 @@
 
     <!-- The five styles of Entwurf 3, seeded as prompts (docs/FUNKTIONEN.md §8) -->
     <string name="dictate__style_cleanup_name">Clean up</string>
-    <string name="dictate__style_cleanup_prompt">Remove filler words, slips of the tongue, broken-off words and repetitions from the dictated text and add punctuation and paragraphs. Correct spelling and grammar mistakes. Keep the wording, content, tone and language and add no new information. Return only the cleaned-up text, without quotation marks or explanations.</string>
+    <string name="dictate__style_cleanup_prompt">Remove filler words in any language (such as um, uh, you know, äh, ähm), slips of the tongue, broken-off words and repetitions from the dictated text and add punctuation and paragraphs. Correct spelling and grammar mistakes. Do not translate anything: the text stays in the language it was spoken in, and words or sentences in another language (English terms in a German text, for example) stay as they are. Keep the wording, content and tone and add no new information. Return only the cleaned-up text, without quotation marks or explanations.</string>
     <string name="dictate__style_verbatim_name">Verbatim</string>
     <string name="dictate__style_verbatim_prompt">Add only punctuation, capitalisation and paragraphs to the dictated text. Do not change, add or remove any words and do not rephrase anything. Keep the language. Return only the text, without quotation marks or explanations.</string>
     <string name="dictate__style_email_name">Email</string>
