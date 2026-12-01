@@ -72,6 +72,15 @@ class RecognitionSession(
     private var stopping = false
     private var completed = false
 
+    /**
+     * A stop that came while the controller was still starting the recorder (audio focus, a Bluetooth
+     * headset switching to its microphone). [DictateController.stopRecognition] only stops a running
+     * recording, so a tap in that moment used to be lost: the watchdog was cancelled, later taps were
+     * ignored as "already stopping", and the recording ran on with no limit. Now the watchdog delivers
+     * the stop as soon as the recorder runs.
+     */
+    private var stopWhenRecording = false
+
     fun start() {
         DiagLog.i("Recognition", "session start host=${host.javaClass.name.substringAfterLast('.')}")
         RecognitionBridge.register(this)
@@ -85,10 +94,16 @@ class RecognitionSession(
             // quiet it settles on a constant value (exactly 0f) and stops emitting — so a collect-driven
             // check would freeze exactly when the silence timer needs to run.
             while (isActive && !completed && !stopping) {
+                if (stopWhenRecording && DictateController.state.value is DictateController.UiState.Recording) {
+                    DiagLog.i("Recognition", "deferred stop delivered")
+                    stop(); return@launch
+                }
                 val level = DictateController.audioLevel.value
                 val now = System.currentTimeMillis()
                 host.onRmsChanged(level * 10f - 2f) // rough dB-ish for the caller's level meter
-                if (level >= SPEECH_LEVEL) {
+                if (level < SPEECH_LEVEL && !speechStarted) {
+                    loudPolls = 0 // in a row, so three separate clicks do not add up to speech
+                } else if (level >= SPEECH_LEVEL) {
                     loudPolls++
                     // Speech, not a click: a single loud sample (the key tap, the popup opening, a cough)
                     // used to start the 3-second end timer, which then stopped the recording before the
@@ -141,10 +156,23 @@ class RecognitionSession(
     fun stop() {
         DiagLog.i("Recognition", "session stop stopping=$stopping completed=$completed")
         if (stopping || completed) return
+        if (!recorderStarted()) {
+            // Too early: nothing records yet. Keep the watchdog, it stops the recording once it runs.
+            stopWhenRecording = true
+            return
+        }
         stopping = true
         watchdog?.cancel()
         host.onEndOfSpeech()
         DictateController.stopRecognition(appContext)
+    }
+
+    /** Whether this request got past the start: recording now, or already transcribing what was recorded. */
+    private fun recorderStarted(): Boolean = when (DictateController.state.value) {
+        is DictateController.UiState.Recording,
+        is DictateController.UiState.Transcribing,
+        is DictateController.UiState.Rewording -> true
+        else -> false
     }
 
     /** Abandon the recording without transcribing (the caller cancelled / went away). */

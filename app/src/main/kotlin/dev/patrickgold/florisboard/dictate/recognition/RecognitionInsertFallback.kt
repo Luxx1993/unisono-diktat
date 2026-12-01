@@ -17,6 +17,7 @@ import android.os.SystemClock
 import android.view.inputmethod.InputMethodManager
 import dev.patrickgold.florisboard.dictate.DiagLog
 import dev.patrickgold.florisboard.dictate.overlay.DictateAccessibilityService
+import kotlin.concurrent.thread
 
 /**
  * Makes sure a dictation started from a keyboard's mic key ends up in the field.
@@ -75,17 +76,22 @@ object RecognitionInsertFallback {
                 }
                 return@check
             }
-            if (DictateAccessibilityService.focusedFieldIsPassword()) {
-                DiagLog.i("InsertFallback", "skipped: password field")
-                return@check
+            // Off the main thread, like the floating button's writes: reading the field and the verified
+            // write can wait up to ~1.3 s, and the accessibility events the write is checked against are
+            // delivered on the main thread — blocking it would also hold back that very evidence.
+            thread(name = "diktat-insert-fallback") {
+                if (DictateAccessibilityService.focusedFieldIsPassword()) {
+                    DiagLog.i("InsertFallback", "skipped: password field")
+                    return@thread
+                }
+                val before = DictateAccessibilityService.textBeforeCursor(text.length + 16)
+                if (before != null && alreadyThere(before, text)) {
+                    DiagLog.i("InsertFallback", "text already in the field (no text event)")
+                    return@thread
+                }
+                val ok = DictateAccessibilityService.injectText(text, verify = true)
+                DiagLog.i("InsertFallback", "keyboard did not insert; diktat inserted len=${text.length} ok=$ok")
             }
-            val before = DictateAccessibilityService.textBeforeCursor(text.length + 16)
-            if (before != null && alreadyThere(before, text)) {
-                DiagLog.i("InsertFallback", "text already in the field (no text event)")
-                return@check
-            }
-            val ok = DictateAccessibilityService.injectText(text, verify = true)
-            DiagLog.i("InsertFallback", "keyboard did not insert; diktat inserted len=${text.length} ok=$ok")
         }
         handler.postDelayed({ check() }, POLL_MS)
     }
