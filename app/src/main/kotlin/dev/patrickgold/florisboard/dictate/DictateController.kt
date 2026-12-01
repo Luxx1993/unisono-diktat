@@ -2116,6 +2116,19 @@ object DictateController {
                     "phase=apiError kind=${e.kind} http=${e.httpStatus} code=${e.code} " +
                         "cause=${e.cause?.javaClass?.simpleName} msg=${e.message?.take(160)?.replace('\n', ' ')}",
                 )
+                // A provider that refuses a recording for having no speech in it (ElevenLabs answers
+                // HTTP 502 "language_detection cannot be performed on files with no spoken audio") heard
+                // silence: the same outcome as our own silence gate, not "provider unreachable" in red.
+                if (isNoSpeechRefusal(e.message)) {
+                    outcome = "noSpeech"
+                    pendingHistoryId?.let { DictateHistoryStore.deleteById(appContext, it) }
+                    _state.value = UiState.Error(
+                        message = appContext.getString(R.string.dictate__no_speech_detected),
+                        action = ErrorAction.NONE,
+                        neutral = true,
+                    )
+                    return@launch
+                }
                 // Read before anything below touches the state: this block catches the provider call as
                 // well as the live prompt's rewording inside finalizeAndCommit (issue #284).
                 val stage = stageOf(_state.value)
@@ -3360,6 +3373,12 @@ object DictateController {
      * An empty result cannot fail, hence true.
      */
     internal fun typedCommitLanded(writeResults: List<Boolean>): Boolean = writeResults.firstOrNull() ?: true
+
+    /** Whether a provider's error says the recording held no speech (not a real failure). Pure, for tests. */
+    internal fun isNoSpeechRefusal(message: String?): Boolean {
+        val m = message?.lowercase() ?: return false
+        return "no spoken audio" in m || "no speech detected" in m || "contains no speech" in m
+    }
 
     /** Per-character delay for the typewriter output: speed 1 → 100 ms … 5 → 20 ms … 10 → 10 ms (legacy mapping). */
     private fun perCharDelayMs(speed: Int): Long = (100L / speed.coerceIn(1, 10)).coerceAtLeast(1L)

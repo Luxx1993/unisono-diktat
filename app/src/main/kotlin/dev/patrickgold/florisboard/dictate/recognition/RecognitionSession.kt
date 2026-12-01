@@ -70,6 +70,7 @@ class RecognitionSession(
             val startedMs = System.currentTimeMillis()
             var speechStarted = false
             var lastLoudMs = 0L
+            var loudPolls = 0
             // Poll the level rather than collecting it: audioLevel is a StateFlow, and once the user goes
             // quiet it settles on a constant value (exactly 0f) and stops emitting — so a collect-driven
             // check would freeze exactly when the silence timer needs to run.
@@ -78,7 +79,11 @@ class RecognitionSession(
                 val now = System.currentTimeMillis()
                 host.onRmsChanged(level * 10f - 2f) // rough dB-ish for the caller's level meter
                 if (level >= SPEECH_LEVEL) {
-                    if (!speechStarted) {
+                    loudPolls++
+                    // Speech, not a click: a single loud sample (the key tap, the popup opening, a cough)
+                    // used to start the 3-second end timer, which then stopped the recording before the
+                    // user had said a word (diagnostics log 2026-12-01: 4 s, "no spoken audio").
+                    if (!speechStarted && loudPolls >= SPEECH_MIN_POLLS) {
                         speechStarted = true
                         markBeginning()
                     }
@@ -195,6 +200,9 @@ class RecognitionSession(
 
         /** Audio level (0..1, from [DictateController.audioLevel]) above which we count "speech". */
         private const val SPEECH_LEVEL = 0.10f
+
+        /** Loud samples (of [POLL_INTERVAL_MS] each) needed before the level counts as speech. */
+        private const val SPEECH_MIN_POLLS = 3
 
         /** Auto-stop this long after the user stops speaking (endpointing). */
         private const val END_SILENCE_MS = 3_000L
