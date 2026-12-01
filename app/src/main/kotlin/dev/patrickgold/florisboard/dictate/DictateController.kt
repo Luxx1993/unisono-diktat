@@ -2051,6 +2051,12 @@ object DictateController {
                     }
                 }
                 logLatency(latencyTrace, "providerCompleted", providerStartedNanos)
+                // Lengths only, never the text: tells "the provider heard nothing" apart from a lost insert.
+                DiagLog.i(
+                    "Dictate",
+                    "provider text len=${result.text.length} audio=${recordedSeconds} s " +
+                        "bytes=${uploadFile.length()} target=$outputTarget",
+                )
                 // Prompt-echo guard (issue #77): on silent/unclear audio, Whisper-style models echo the
                 // transcription style prompt back verbatim (the old default was infamously returned as
                 // "This sentence has capitalization and punctuation."). If the result is just that prompt
