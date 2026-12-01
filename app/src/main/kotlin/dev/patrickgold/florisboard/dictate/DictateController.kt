@@ -4194,9 +4194,19 @@ object DictateController {
         val content = buildString {
             append(instruction)
             if (sys.isNotBlank()) append("\n\n").append(sys)
-            if (!input.isNullOrBlank()) append("\n\n").append(input)
+            // The dictation set off by a line of its own (REWORDING_TEXT_DIVIDER). Run on straight after a
+            // German instruction, an English dictation read as part of one German message, and the answer
+            // came back translated (live test 2026-12-01) although the rule above says to keep its language.
+            if (!input.isNullOrBlank()) append("\n\n").append(DictatePromptDefaults.REWORDING_TEXT_DIVIDER).append("\n").append(input)
         }
-        return requestRewordRaw(content, reasoning, reasoningCustom)
+        return withoutEchoedDivider(requestRewordRaw(content, reasoning, reasoningCustom))
+    }
+
+    /** A model that repeats the divider line in front of its answer must not put it into the field. Pure. */
+    internal fun withoutEchoedDivider(output: String): String {
+        val trimmed = output.trimStart()
+        if (!trimmed.startsWith(DictatePromptDefaults.REWORDING_TEXT_DIVIDER)) return output
+        return trimmed.removePrefix(DictatePromptDefaults.REWORDING_TEXT_DIVIDER).trimStart('-').trimStart()
     }
 
     /**

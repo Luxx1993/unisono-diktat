@@ -49,12 +49,19 @@ object DictatePromptDefaults {
      * (a quote, a sign-off), where there is nothing else to follow. An explicit "translate to X" still
      * wins over both.
      */
+    /** The line that sets the dictated text off from instruction and rules in a rewording request. */
+    const val REWORDING_TEXT_DIVIDER = "-----"
+
     const val REWORDING_BE_PRECISE =
         "Be accurate with your output. Only output exactly what the user has asked for above. Do not " +
             "add any text before or after the actual output. Write the output in the same language as " +
             "the text you were given, even if this instruction is written in a different language. " +
-            "Only when no text was given, use the language of the instruction. If a different output " +
-            "language is explicitly requested, that request wins."
+            "The text is everything after the line \"$REWORDING_TEXT_DIVIDER\"; its language decides " +
+            "the language of your output, not the language of the instruction. " +
+            "Only when no text was given, use the language of the instruction. Never translate unless " +
+            "this is explicitly requested: words or passages in another language (English terms in a " +
+            "German text, for example) stay exactly as they were. If a different output language is " +
+            "explicitly requested, that request wins."
 
     /**
      * The single-call multimodal path (issue #130) does not send [REWORDING_BE_PRECISE] — it folds
@@ -63,8 +70,9 @@ object DictatePromptDefaults {
      */
     const val KEEP_SPOKEN_LANGUAGE =
         "Write the result in the language that was actually spoken in the audio, even if the " +
-            "instructions above are written in a different language. Only follow a different output " +
-            "language if one of them explicitly asks for it."
+            "instructions above are written in a different language. Words or passages in another " +
+            "language (English terms in German speech, for example) stay as they were spoken. Only " +
+            "follow a different output language if one of them explicitly asks for it."
 
     const val AUTO_FORMATTING_PROMPT =
         "You are an attentive, adaptive formatting assistant. Clean up speech transcripts that may " +

@@ -809,8 +809,10 @@ private class GeminiRealtimeSession(
  *    `transcription.done` (`text` is the whole transcript), or `error`;
  *  - the client ends the dictation with `input_audio.flush` and then `input_audio.end`.
  * The model query parameter is required — without it the handshake is refused, which is what the 403 in
- * issue #128 was. The language is not sent: the realtime model detects it. Diarization does not work in
- * realtime (Mistral's docs), and none is asked for.
+ * issue #128 was. The language is not sent: the realtime model detects it, and that is wanted — English
+ * audio came out as correct English text with German set as the dictation language (live test 2026-12-01).
+ * `session.language` exists, but pinning it would force every dictation into that one language. Diarization
+ * does not work in realtime (Mistral's docs), and none is asked for.
  */
 internal class MistralRealtimeSession(
     private val client: OkHttpClient,

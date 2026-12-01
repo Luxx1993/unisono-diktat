@@ -77,6 +77,16 @@ class PromptsDatabaseHelper private constructor(
             // replaces had no remove(), which left library entries marked "Added" forever.
             db.execSQL("ALTER TABLE PROMPTS ADD COLUMN LIBRARY_ID TEXT")
         }
+        if (oldVersion < 7) {
+            // The "Clean up" style says outright not to translate and drops fillers in every language
+            // (2026-12): the older wording ("keep the language") still let a German instruction pull an
+            // English transcript into German. Only rows still holding a seeded text are touched, so a
+            // style the user rewrote stays theirs.
+            val updated = context.getString(R.string.dictate__style_cleanup_prompt)
+            for (old in CLEANUP_PROMPTS_V6) {
+                db.execSQL("UPDATE PROMPTS SET PROMPT = ? WHERE PROMPT = ?", arrayOf(updated, old))
+            }
+        }
     }
 
     fun add(model: PromptModel): Int {
@@ -238,7 +248,13 @@ class PromptsDatabaseHelper private constructor(
         const val DATABASE_NAME = "prompts.db"
         // Bump this with EVERY new column, or onUpgrade never runs and the very next write dies with
         // "no such column" on an existing user's database (that is exactly what v5 shipped broken as).
-        const val DATABASE_VERSION = 6
+        const val DATABASE_VERSION = 7
+
+        /** The seeded "Clean up" texts up to version 6 (German, English), replaced by [onUpgrade] to 7. */
+        private val CLEANUP_PROMPTS_V6 = listOf(
+            "Entferne Füllwörter, Versprecher, Wortabbrüche und Wiederholungen aus dem diktierten Text und setze Satzzeichen und Absätze. Korrigiere Rechtschreib- und Grammatikfehler. Behalte Wortwahl, Inhalt, Ton und Sprache bei und füge keine neuen Informationen hinzu. Gib nur den bereinigten Text zurück, ohne Anführungszeichen oder Erklärungen.",
+            "Remove filler words, slips of the tongue, broken-off words and repetitions from the dictated text and add punctuation and paragraphs. Correct spelling and grammar mistakes. Keep the wording, content, tone and language and add no new information. Return only the cleaned-up text, without quotation marks or explanations.",
+        )
 
         @Volatile
         private var instance: PromptsDatabaseHelper? = null

@@ -31,3 +31,17 @@ class NoSpeechRefusalTest {
         assertFalse(DictateController.isNoSpeechRefusal(null))
     }
 }
+
+class EchoedDividerTest {
+    @Test
+    fun `a repeated divider line is taken off the answer`() {
+        kotlin.test.assertEquals("Hello world.", DictateController.withoutEchoedDivider("-----\nHello world."))
+        kotlin.test.assertEquals("Hello world.", DictateController.withoutEchoedDivider("  -----\n\nHello world."))
+    }
+
+    @Test
+    fun `an answer without it stays as it is`() {
+        kotlin.test.assertEquals("Hallo Welt.", DictateController.withoutEchoedDivider("Hallo Welt."))
+        kotlin.test.assertEquals("- Punkt eins", DictateController.withoutEchoedDivider("- Punkt eins"))
+    }
+}

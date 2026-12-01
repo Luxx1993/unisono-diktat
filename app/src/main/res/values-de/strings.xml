@@ -755,7 +755,7 @@
 
     <!-- The five styles of Entwurf 3, seeded as prompts (docs/FUNKTIONEN.md §8) -->
     <string name="dictate__style_cleanup_name">Aufräumen</string>
-    <string name="dictate__style_cleanup_prompt">Entferne Füllwörter, Versprecher, Wortabbrüche und Wiederholungen aus dem diktierten Text und setze Satzzeichen und Absätze. Korrigiere Rechtschreib- und Grammatikfehler. Behalte Wortwahl, Inhalt, Ton und Sprache bei und füge keine neuen Informationen hinzu. Gib nur den bereinigten Text zurück, ohne Anführungszeichen oder Erklärungen.</string>
+    <string name="dictate__style_cleanup_prompt">Entferne Füllwörter in jeder Sprache (etwa äh, ähm, hm, uh, um, you know), Versprecher, Wortabbrüche und Wiederholungen aus dem diktierten Text und setze Satzzeichen und Absätze. Korrigiere Rechtschreib- und Grammatikfehler. Übersetze nichts: Der Text bleibt in der Sprache, in der er gesprochen wurde, und englische Wörter oder Sätze in einem deutschen Text bleiben englisch (umgekehrt genauso). Behalte Wortwahl, Inhalt und Ton bei und füge keine neuen Informationen hinzu. Gib nur den bereinigten Text zurück, ohne Anführungszeichen oder Erklärungen.</string>
     <string name="dictate__style_verbatim_name">Wörtlich</string>
     <string name="dictate__style_verbatim_prompt">Setze im diktierten Text nur Satzzeichen, Groß- und Kleinschreibung und Absätze. Ändere, ergänze oder entferne keine Wörter und formuliere nichts um. Behalte die Sprache bei. Gib nur den Text zurück, ohne Anführungszeichen oder Erklärungen.</string>
     <string name="dictate__style_email_name">E-Mail</string>
