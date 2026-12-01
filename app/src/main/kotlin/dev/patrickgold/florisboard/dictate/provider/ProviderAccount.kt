@@ -377,9 +377,14 @@ internal val RETIRED_MODELS: Map<String, Map<String, String>> = mapOf(
     "gemini" to mapOf("gemini-3.1-flash-lite" to "gemini-3.5-flash-lite"),
     // The 2602 Voxtral models are deprecated since 2026-10-31 and switched off on 2027-04-30.
     "mistral" to mapOf(
-        "voxtral-mini-latest" to "voxtral-mini-transcribe-3-0",
-        "voxtral-mini-2602" to "voxtral-mini-transcribe-3-0",
-        "voxtral-mini-transcribe-realtime-2602" to "voxtral-mini-transcribe-realtime-3-0",
+        "voxtral-mini-latest" to "voxtral-mini-transcribe-3",
+        "voxtral-mini-2602" to "voxtral-mini-transcribe-3",
+        "voxtral-mini-transcribe-realtime-2602" to "voxtral-mini-transcribe-realtime-3",
+        // The -3-0 names of Mistral's model table, which diktat used for a few days: the API answers
+        // HTTP 400 "Invalid model" to them (diagnostics log 2026-12-01).
+        "voxtral-mini-transcribe-3-0" to "voxtral-mini-transcribe-3",
+        "voxtral-small-transcribe-3-0" to "voxtral-small-transcribe-3",
+        "voxtral-mini-transcribe-realtime-3-0" to "voxtral-mini-transcribe-realtime-3",
         // Deprecated since 2026-10-31 with their -latest aliases.
         "mistral-medium-3-5" to "mistral-small-2603",
         "mistral-medium-latest" to "mistral-small-2603",

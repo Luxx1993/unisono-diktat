@@ -60,6 +60,18 @@ class FlorisApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         FlorisApplicationReference = WeakReference(this)
+        // The copyable diagnostics log (About page): HTTP lines from the provider layer and every state change.
+        dev.patrickgold.florisboard.dictate.DiagLog.init(this)
+        dev.patrickgold.florisboard.dictate.provider.DictateLogHook.sink = { tag, message ->
+            dev.patrickgold.florisboard.dictate.DiagLog.i(tag, message)
+        }
+        kotlinx.coroutines.MainScope().launch {
+            dev.patrickgold.florisboard.dictate.DictateController.state.collect { state ->
+                dev.patrickgold.florisboard.dictate.DiagLog.i("State", state.javaClass.simpleName +
+                    ((state as? dev.patrickgold.florisboard.dictate.DictateController.UiState.Error)
+                        ?.let { " kind=${it.kind} \"${it.message.take(120)}\"" } ?: ""))
+            }
+        }
         try {
             Flog.install(
                 context = this,

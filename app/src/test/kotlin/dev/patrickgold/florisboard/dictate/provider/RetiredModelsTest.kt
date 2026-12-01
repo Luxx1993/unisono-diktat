@@ -19,9 +19,20 @@ class RetiredModelsTest {
     @Test
     fun `a keyring without retired models stays the same instance`() {
         val keyring = ProviderAccounts().put(
-            ProviderAccount(providerId = "mistral", transcriptionModel = "voxtral-mini-transcribe-3-0", chatModel = "mistral-small-2603"),
+            ProviderAccount(providerId = "mistral", transcriptionModel = "voxtral-mini-transcribe-3", chatModel = "mistral-small-2603"),
         )
         assertSame(keyring, keyring.replaceRetiredModels())
+    }
+
+    @Test
+    fun `the catalog names Mistral's API refuses move to the API names`() {
+        val mistral = ProviderAccounts()
+            .put(ProviderAccount(providerId = "mistral", transcriptionModel = "voxtral-small-transcribe-3-0",
+                realtimeModel = "voxtral-mini-transcribe-realtime-3-0"))
+            .replaceRetiredModels()
+            .getOrEmpty("mistral")
+        assertEquals("voxtral-small-transcribe-3", mistral.transcriptionModel)
+        assertEquals("voxtral-mini-transcribe-realtime-3", mistral.realtimeModel)
     }
 
     @Test
@@ -35,8 +46,8 @@ class RetiredModelsTest {
             .put(ProviderAccount(providerId = "ovhcloud", chatModel = "Mistral-Small-3.2-24B-Instruct-2506"))
             .replaceRetiredModels()
         val mistral = keyring.getOrEmpty("mistral")
-        assertEquals("voxtral-mini-transcribe-3-0", mistral.transcriptionModel)
-        assertEquals("voxtral-mini-transcribe-realtime-3-0", mistral.realtimeModel)
+        assertEquals("voxtral-mini-transcribe-3", mistral.transcriptionModel)
+        assertEquals("voxtral-mini-transcribe-realtime-3", mistral.realtimeModel)
         assertEquals("mistral-small-2603", mistral.chatModel)
         assertEquals("stt-async-v6", keyring.getOrEmpty("soniox").transcriptionModel)
         assertEquals("stt-rt-v6", keyring.getOrEmpty("soniox").realtimeModel)

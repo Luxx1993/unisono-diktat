@@ -127,6 +127,28 @@ fun AboutScreen() = UnisonoPage(title = stringRes(R.string.about__title)) {
     }
 
     UCard {
+        // The diagnostics log for a bug report (DiagLog): copied to the clipboard, ready to paste into a chat.
+        UNavRow(
+            title = stringRes(R.string.about__diagnostics_copy__title),
+            subtitle = stringRes(R.string.about__diagnostics_copy__summary),
+            onClick = {
+                val text = dev.patrickgold.florisboard.dictate.DiagLog.text().ifBlank { "(leer)" }
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                clipboard.setPrimaryClip(ClipData.newPlainText("diktat-Diagnose", text))
+                Toast.makeText(context, R.string.about__diagnostics_copied, Toast.LENGTH_SHORT).show()
+            },
+        )
+        UDivider()
+        UNavRow(
+            title = stringRes(R.string.about__diagnostics_clear__title),
+            onClick = {
+                dev.patrickgold.florisboard.dictate.DiagLog.clear()
+                Toast.makeText(context, R.string.about__diagnostics_cleared, Toast.LENGTH_SHORT).show()
+            },
+        )
+    }
+
+    UCard {
         UNavRow(
             title = stringRes(R.string.about__project_license__title),
             subtitle = stringRes(R.string.about__project_license__summary, "license_name" to "Apache 2.0"),

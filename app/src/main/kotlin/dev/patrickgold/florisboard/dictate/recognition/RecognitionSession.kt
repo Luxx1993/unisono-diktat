@@ -13,6 +13,7 @@ package dev.patrickgold.florisboard.dictate.recognition
 import android.content.Context
 import android.speech.SpeechRecognizer
 import dev.patrickgold.florisboard.dictate.DictateController
+import dev.patrickgold.florisboard.dictate.DiagLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,6 +43,13 @@ class RecognitionSession(
     private val host: Host,
     /** The caller's field is a password or incognito field: keep the dictation out of the history (#383). */
     private val sensitiveField: Boolean = false,
+    /**
+     * True: stop by itself after [END_SILENCE_MS] of quiet once speech was heard, as a system recognizer
+     * is expected to (callers of [DictateRecognitionService] may never say stop). False, for the popup
+     * the user ends with a tap: pauses to think never end the recording; the silence is cut out before
+     * the upload instead ("Stille kürzen"). Only the generous [UserEndedLimits] still apply.
+     */
+    private val endOnSilence: Boolean = true,
 ) {
     /** Receives lifecycle + result callbacks; the service maps these to its `RecognitionService.Callback`,
      *  the activity updates its UI and returns an activity result. Only [onResults]/[onError] are required. */
@@ -54,6 +62,9 @@ class RecognitionSession(
         fun onError(code: Int)
     }
 
+    private val noSpeechTimeoutMs = if (endOnSilence) NO_SPEECH_TIMEOUT_MS else UserEndedLimits.NO_SPEECH_TIMEOUT_MS
+    private val maxRecordingMs = if (endOnSilence) MAX_RECORDING_MS else UserEndedLimits.MAX_RECORDING_MS
+
     private val buffer = StringBuilder()
     private val scope = CoroutineScope(Dispatchers.Main.immediate + Job())
     private var watchdog: Job? = null
@@ -62,12 +73,14 @@ class RecognitionSession(
     private var completed = false
 
     fun start() {
+        DiagLog.i("Recognition", "session start host=${host.javaClass.name.substringAfterLast('.')}")
         RecognitionBridge.register(this)
         DictateController.startRecognition(appContext, sensitiveField)
         watchdog = scope.launch {
             val startedMs = System.currentTimeMillis()
             var speechStarted = false
             var lastLoudMs = 0L
+            var loudPolls = 0
             // Poll the level rather than collecting it: audioLevel is a StateFlow, and once the user goes
             // quiet it settles on a constant value (exactly 0f) and stops emitting — so a collect-driven
             // check would freeze exactly when the silence timer needs to run.
@@ -76,7 +89,11 @@ class RecognitionSession(
                 val now = System.currentTimeMillis()
                 host.onRmsChanged(level * 10f - 2f) // rough dB-ish for the caller's level meter
                 if (level >= SPEECH_LEVEL) {
-                    if (!speechStarted) {
+                    loudPolls++
+                    // Speech, not a click: a single loud sample (the key tap, the popup opening, a cough)
+                    // used to start the 3-second end timer, which then stopped the recording before the
+                    // user had said a word (diagnostics log 2026-12-01: 4 s, "no spoken audio").
+                    if (!speechStarted && loudPolls >= SPEECH_MIN_POLLS) {
                         speechStarted = true
                         markBeginning()
                     }
@@ -84,12 +101,19 @@ class RecognitionSession(
                 }
                 val elapsed = now - startedMs
                 when {
-                    speechStarted && now - lastLoudMs >= END_SILENCE_MS -> { stop(); return@launch }
-                    !speechStarted && elapsed >= NO_SPEECH_TIMEOUT_MS -> {
+                    endOnSilence && speechStarted && now - lastLoudMs >= END_SILENCE_MS -> {
+                        DiagLog.i("Recognition", "auto-stop after silence")
+                        stop(); return@launch
+                    }
+                    !speechStarted && elapsed >= noSpeechTimeoutMs -> {
+                        DiagLog.i("Recognition", "no speech detected for ${noSpeechTimeoutMs / 1000} s (level never reached $SPEECH_LEVEL)")
                         failAndCancel(SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
                         return@launch
                     }
-                    elapsed >= MAX_RECORDING_MS -> { stop(); return@launch }
+                    elapsed >= maxRecordingMs -> {
+                        DiagLog.i("Recognition", "stopped at the ${maxRecordingMs / 60_000} min limit")
+                        stop(); return@launch
+                    }
                 }
                 delay(POLL_INTERVAL_MS)
             }
@@ -115,6 +139,7 @@ class RecognitionSession(
 
     /** Stop capturing and transcribe; the outcome arrives asynchronously via [onOutcome]. */
     fun stop() {
+        DiagLog.i("Recognition", "session stop stopping=$stopping completed=$completed")
         if (stopping || completed) return
         stopping = true
         watchdog?.cancel()
@@ -124,6 +149,7 @@ class RecognitionSession(
 
     /** Abandon the recording without transcribing (the caller cancelled / went away). */
     fun cancel() {
+        DiagLog.i("Recognition", "session cancel completed=$completed")
         if (completed) return
         completed = true
         watchdog?.cancel()
@@ -135,6 +161,7 @@ class RecognitionSession(
     // --- RecognitionBridge callbacks -------------------------------------------------------------
 
     internal fun onResultText(text: String) {
+        DiagLog.i("Recognition", "result text len=${text.length}")
         buffer.append(text)
     }
 
@@ -145,6 +172,7 @@ class RecognitionSession(
     }
 
     internal fun onOutcome(outcome: String) {
+        DiagLog.i("Recognition", "outcome=$outcome bufferLen=${buffer.length} completed=$completed")
         if (completed) return
         completed = true
         watchdog?.cancel()
@@ -186,6 +214,9 @@ class RecognitionSession(
         /** Audio level (0..1, from [DictateController.audioLevel]) above which we count "speech". */
         private const val SPEECH_LEVEL = 0.10f
 
+        /** Loud samples (of [POLL_INTERVAL_MS] each) needed before the level counts as speech. */
+        private const val SPEECH_MIN_POLLS = 3
+
         /** Auto-stop this long after the user stops speaking (endpointing). */
         private const val END_SILENCE_MS = 3_000L
 
@@ -194,5 +225,14 @@ class RecognitionSession(
 
         /** Hard cap on a single recognition recording (3 minutes). */
         private const val MAX_RECORDING_MS = 180_000L
+    }
+
+    /** Limits for a recording the user ends with a tap (`endOnSilence = false`). */
+    private object UserEndedLimits {
+        /** A popup opened by mistake must not record forever: nothing said for this long ends it. */
+        const val NO_SPEECH_TIMEOUT_MS = 30_000L
+
+        /** Hard cap, as for the floating button's long dictations (10 minutes). */
+        const val MAX_RECORDING_MS = 600_000L
     }
 }

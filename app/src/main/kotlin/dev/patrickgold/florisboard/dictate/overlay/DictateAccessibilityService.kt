@@ -1536,6 +1536,9 @@ class DictateAccessibilityService : AccessibilityService() {
         fun injectText(text: String, verify: Boolean = true): Boolean =
             instance?.commitTextIntoFocused(text, verify) ?: false
 
+        /** Whether any text field gained text since [since] ([SystemClock.uptimeMillis]), per the platform. */
+        fun anyTextAddedSince(since: Long): Boolean = instance?.textAddedSince(since, -1) ?: false
+
         /** The selection in the focused field, or empty when the service is unavailable. */
         fun selectedText(): String = instance?.selectedTextOfFocused() ?: ""
 

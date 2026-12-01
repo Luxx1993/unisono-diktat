@@ -184,11 +184,21 @@ private class HttpTimingEventListener(
     private data class ConnectAttempt(val startedNanos: Long, val family: String)
 }
 
+/**
+ * Where the app collects these lines for its copyable diagnostics log (DiagLog); null in tests and until the
+ * app sets it. The lines carry timings, status codes and error kinds, never keys or dictated text.
+ */
+object DictateLogHook {
+    @Volatile
+    var sink: ((tag: String, message: String) -> Unit)? = null
+}
+
 /** Android log facade that is harmless in local JVM tests where android.util.Log is only a stub. */
 internal object DictateHttpLog {
     private const val TAG = "DictateHTTP"
 
     fun info(message: String) {
+        DictateLogHook.sink?.invoke(TAG, message)
         try {
             Log.i(TAG, message)
         } catch (_: RuntimeException) {
@@ -197,6 +207,7 @@ internal object DictateHttpLog {
     }
 
     fun warn(message: String) {
+        DictateLogHook.sink?.invoke(TAG, "W: $message")
         try {
             Log.w(TAG, message)
         } catch (_: RuntimeException) {

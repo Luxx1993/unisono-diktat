@@ -58,6 +58,11 @@
     <string name="about__title" comment="Title of About activity">About</string>
 
     <string name="about__version__title" comment="Preference title">Version</string>
+    <string name="about__diagnostics_copy__title">Copy diagnostics log</string>
+    <string name="about__diagnostics_copy__summary">What happened during the last dictations, without keys or dictated text</string>
+    <string name="about__diagnostics_copied">Diagnostics log copied</string>
+    <string name="about__diagnostics_clear__title">Clear diagnostics log</string>
+    <string name="about__diagnostics_cleared">Diagnostics log cleared</string>
     <string name="app_update__title" comment="Settings row that updates the app from GitHub">Update app</string>
     <string name="app_update__idle" comment="Subtitle; placeholder is the installed version">Version {version} · tap to check for a new one</string>
     <string name="app_update__checking">Checking for a new version …</string>
@@ -320,6 +325,7 @@
     <string name="dictate__no_speech_detected" comment="Shown when the on-device VAD found no speech in the recording (issue #93)">No speech detected</string>
     <string name="dictate__voice_input_listening" comment="Status in the system voice-input popup while recording (issue #67)">Listening…</string>
     <string name="dictate__voice_input_transcribing" comment="Status in the system voice-input popup while transcribing (issue #67)">Transcribing…</string>
+    <string name="dictate__voice_input_preparing" comment="Status in the system voice-input popup before the microphone is open">Getting the microphone ready…</string>
     <string name="dictate__voice_input_hint" comment="Subtle hint under the orb in the voice-input UI (issue #67)">Tap to send</string>
     <string name="dictate__voice_ime_label" comment="Name of the diktat voice input method shown in system keyboard settings (issue #67)">diktat voice input</string>
     <string name="dictate__error_no_api_key" comment="Error when no API key is configured">No API key set – configure it in the diktat settings.</string>
