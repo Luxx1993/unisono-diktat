@@ -17,6 +17,7 @@ import android.os.SystemClock
 import android.view.inputmethod.InputMethodManager
 import dev.patrickgold.florisboard.dictate.DiagLog
 import dev.patrickgold.florisboard.dictate.overlay.DictateAccessibilityService
+import dev.patrickgold.florisboard.dictate.transcriptSeparatorBefore
 import kotlin.concurrent.thread
 
 /**
@@ -33,10 +34,23 @@ import kotlin.concurrent.thread
  * out nor the field already ends with the dictation. A keyboard that does insert, only later than
  * [FIRST_CHECK_MS], would get the text twice; Google's and SwiftKey's own voice input insert within a few
  * hundred milliseconds.
+ *
+ * A keyboard seen leaving the text alone is remembered, and the next time diktat writes as soon as the
+ * field has the focus back ([KNOWN_FIRST_CHECK_MS]) instead of giving it the full wait again: with SwiftKey
+ * that wait was about 1.5 s on every dictation. One that is seen inserting is forgotten again.
+ *
+ * The text gets the same separator the floating button puts in front of a dictation (a space after a word,
+ * none after a line break), since the keyboard that would have joined it is not doing so.
  */
 object RecognitionInsertFallback {
     /** Give the keyboard this long to insert the text itself. */
     private const val FIRST_CHECK_MS = 1_500L
+
+    /** The same for a keyboard already seen not to insert: only long enough for the field to be back. */
+    private const val KNOWN_FIRST_CHECK_MS = 300L
+
+    private const val PREFS = "diktat_recognition"
+    private const val KEY_NON_INSERTING = "keyboards_without_insert"
 
     /** Stop waiting for a focused field after this long. */
     private const val LAST_CHECK_MS = 4_000L
@@ -59,6 +73,9 @@ object RecognitionInsertFallback {
             DiagLog.i("InsertFallback", "skipped: accessibility service off (caller=$caller)")
             return
         }
+        val appContext = context.applicationContext
+        val known = caller != null && caller in nonInserting(appContext)
+        val firstCheckMs = if (known) KNOWN_FIRST_CHECK_MS else FIRST_CHECK_MS
         val since = SystemClock.uptimeMillis()
         val handler = Handler(Looper.getMainLooper())
         lateinit var check: () -> Unit
@@ -66,9 +83,10 @@ object RecognitionInsertFallback {
             val elapsed = SystemClock.uptimeMillis() - since
             if (DictateAccessibilityService.anyTextAddedSince(since)) {
                 DiagLog.i("InsertFallback", "keyboard inserted the text after ${elapsed} ms")
+                remember(appContext, caller, inserts = true)
                 return@check
             }
-            if (elapsed < FIRST_CHECK_MS || !DictateAccessibilityService.editableFocused.value) {
+            if (elapsed < firstCheckMs || !DictateAccessibilityService.editableFocused.value) {
                 if (elapsed >= LAST_CHECK_MS) {
                     DiagLog.i("InsertFallback", "gave up: no text field focused after ${elapsed} ms")
                 } else {
@@ -87,13 +105,36 @@ object RecognitionInsertFallback {
                 val before = DictateAccessibilityService.textBeforeCursor(text.length + 16)
                 if (before != null && alreadyThere(before, text)) {
                     DiagLog.i("InsertFallback", "text already in the field (no text event)")
+                    remember(appContext, caller, inserts = true)
                     return@thread
                 }
-                val ok = DictateAccessibilityService.injectText(text, verify = true)
-                DiagLog.i("InsertFallback", "keyboard did not insert; diktat inserted len=${text.length} ok=$ok")
+                val lead = appContext.transcriptSeparatorBefore(before?.takeLast(1), text)
+                val ok = DictateAccessibilityService.injectText(lead + text, verify = true)
+                remember(appContext, caller, inserts = false)
+                DiagLog.i(
+                    "InsertFallback",
+                    "keyboard did not insert; diktat inserted len=${text.length} ok=$ok " +
+                        "after ${SystemClock.uptimeMillis() - since} ms (known=$known)",
+                )
             }
         }
         handler.postDelayed({ check() }, POLL_MS)
+    }
+
+    private fun nonInserting(context: Context): Set<String> = runCatching {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(KEY_NON_INSERTING, emptySet())
+            ?.toSet().orEmpty()
+    }.getOrDefault(emptySet())
+
+    /** Notes whether [caller] inserted the result itself this time. */
+    private fun remember(context: Context, caller: String?, inserts: Boolean) {
+        if (caller.isNullOrEmpty()) return
+        runCatching {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val current = prefs.getStringSet(KEY_NON_INSERTING, emptySet())?.toSet().orEmpty()
+            val next = if (inserts) current - caller else current + caller
+            if (next != current) prefs.edit().putStringSet(KEY_NON_INSERTING, next).apply()
+        }
     }
 
     /** Whether [fieldBeforeCursor] already ends with [text], ignoring case and spacing. Pure, for tests. */

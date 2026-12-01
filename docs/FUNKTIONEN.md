@@ -97,7 +97,7 @@ Hinweise:
 Alle in `app/settings/dictate/DictateScreen.kt`:
 
 - **Aufnahme mit dem Button** (`prefs.dictate.recordMode`, `DictateRecordMode`): **Antippen** zum Starten, nochmal zum Beenden (Standard) oder **Gedrückt halten** zum Aufnehmen, loslassen zum Senden. Wirkt am schwebenden Button (`DictateBubbleController.attachTouch`). Im Halten-Modus öffnet kurzes Tippen das Prompt-Menü, Ziehen vor dem Start verschiebt den Button. Ersetzt den alten Tastatur-Schalter `dictate__push_to_talk`.
-- **Echtzeit-Transkription** (Streaming, wenn der Anbieter es kann)
+- **Echtzeit-Transkription** (Streaming, wenn der Anbieter es kann): „Text beim Sprechen anzeigen“ schreibt die Wörter beim schwebenden Button laufend ins Feld (seit 12/2026; vorher hielt der Button sie immer zurück, angezeigt wurden sie nur in der entfernten Tastatur). Die Spracheingabe über SwiftKey streamt ebenfalls und zeigt den Text im Popup; das Ergebnis ist beim Antippen sofort da. „Text erst beim Stoppen anzeigen“ fügt alles in einem Stück ein.
 - **Langdiktat**: aus / an. An heißt: lange Diktate am schwebenden Button werden schon während des Sprechens in Abschnitten transkribiert, geschnitten an Sprechpausen (Silero-VAD, optional Smart Turn v3, maximale Pause einstellbar); Formatieren, Stil und Ersetzungen laufen am Ende einmal über alles. Gilt nur beim **Antippen** (nicht beim Gedrückthalten), nicht mit Echtzeit-Transkription und nicht für die Spracheingabe in SwiftKey. Die frühere Variante „manuell“ (Weiter-Taste der Tastatur) zählt jetzt als automatisch.
 - Andere Audio-Wiedergabe pausieren; Bluetooth-Mikrofon; Audioquelle wählen; Bildschirm anlassen
 - **Stille Aufnahmen überspringen**; **lange Pausen herausschneiden**; **Audio beschleunigen** (Tonhöhe bleibt)

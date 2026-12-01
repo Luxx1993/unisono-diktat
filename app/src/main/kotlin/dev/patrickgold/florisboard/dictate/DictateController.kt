@@ -2562,9 +2562,10 @@ object DictateController {
      */
     private fun openRealtimeSession(appContext: Context): ((ByteArray, Int) -> Unit)? {
         realtimeHidden = false
-        // System voice input (#67) always records in plain batch mode — the RecognitionService callback
-        // returns one final result, so there's no realtime streaming/composing to wire up here.
-        if (outputTarget == OutputTarget.RECOGNITION_SERVICE) return null
+        // System voice input (#67) streams too, when realtime is on: the caller still gets one final result,
+        // but it is ready the moment the user stops instead of after a whole upload, and the words reach the
+        // popup as partial results while they are spoken (RecognitionSink → RecognitionBridge). Until
+        // 2026-12 this path was batch only, which made SwiftKey's mic seconds slower than the floating button.
         // On-device live model (#233) wins over the cloud lookup: the local provider has no API key, so
         // realtimeApiForActiveAccount() would reject it before ever getting here.
         val localModelDir = localStreamingModelDir(appContext)
@@ -2590,25 +2591,21 @@ object DictateController {
         realtimeShownTranscript = ""
         realtimeHandedOver = ""
         realtimeTranscript.setLength(0)
-        // The floating button always holds the words back, whatever the preference says (#357).
+        // Whether the words are typed into the field while they are spoken follows the setting ("show text
+        // while speaking" / "only when stopping"), for the floating button too.
         //
-        // Live typing rewrites the field several times a second, and outside our own keyboard that goes
-        // through the accessibility route: every update is a diff against what we *believe* is in the
-        // field, and the moment one write is refused or the app edits the field itself, the rest of the
-        // dictation is computed against a fiction — which shows up as the text stopping mid-sentence and
-        // never catching up. Inside the keyboard there is a real InputConnection and the same updates are
-        // cheap and exact; over the overlay they are neither.
+        // Upstream held them back over the floating button whatever the setting said (#357): with only the
+        // keyboard showing them, and the keyboard gone from this edition, the "while speaking" choice had
+        // become a no-op. The reasons it gave are covered now: a refused write no longer moves the diff base
+        // (#277, see setPreviewThrottled), streaming only runs over the accessibility input connection
+        // (canStreamIntoField), never through ACTION_SET_TEXT, and long-form dictation has streamed its
+        // segments into the field this way all along. The final commit replaces the preview and is verified
+        // like a batch insert. Someone who prefers one clean insert picks "only when stopping".
         //
-        // The stream itself still runs, so this costs nothing: the transcript is already there when the
-        // button is tapped and lands in one commit — the same verified insert a batch dictation does, and
-        // without the provider round trip a batch dictation would still be waiting for.
-        //
-        // A live prompt holds them back too, whatever the preference says: those words are an
-        // instruction, and typing "make this more formal" into the field only to replace it a moment
-        // later shows the user a sentence they never asked to write.
-        realtimeHidden = prefs.dictate.realtimeHidePreview.get() ||
-            outputTarget == OutputTarget.OVERLAY ||
-            livePromptArmed
+        // A live prompt holds them back whatever the preference says: those words are an instruction, and
+        // typing "make this more formal" into the field only to replace it a moment later shows the user a
+        // sentence they never asked to write.
+        realtimeHidden = prefs.dictate.realtimeHidePreview.get() || livePromptArmed
         // Read once for the session: a trigger word changed mid-dictation would judge its own first
         // words by one rule and the rest by another.
         val commandWord = commandTrigger()
@@ -2793,6 +2790,10 @@ object DictateController {
         realtimeClosed = null
         setTranscribing()
         val appContext = context.applicationContext
+        // The system voice input waits for one terminal outcome, as transcribe() reports it for batch. A
+        // fallback to batch below leaves it to transcribe(); everything else ends here (null = not ours).
+        val target = outputTarget
+        var outcome: String? = null
         transcribeJob = scope.launch {
             try {
                 runCatching { session?.finish() }
@@ -2842,6 +2843,7 @@ object DictateController {
                         livePromptArmed = live
                         transcribe(context, wavFile, recordedSeconds, gate = false, handedOver = handedOver)
                     } else {
+                        outcome = "noAudio"
                         _state.value = UiState.Error(appContext.getString(R.string.dictate__error_no_audio))
                     }
                     return@launch
@@ -2864,8 +2866,10 @@ object DictateController {
                     appContext, transcript, recordedSeconds, live, alreadyFormatted = false,
                     finalizeViaComposing = true, capture = rtCapture, handedOver = realtimeHandedOver,
                 )
+                outcome = "success"
                 wavFile?.delete()
             } catch (c: CancellationException) {
+                outcome = "cancelled"
                 throw c
             } catch (t: Throwable) {
                 _interimText.value = ""
@@ -2873,9 +2877,17 @@ object DictateController {
                 realtimeTranscript.setLength(0)
                 if (wavFile != null && wavFile.exists() && wavFile.length() > 0L) {
                     livePromptArmed = live
+                    outcome = null // transcribe() reports its own outcome
                     transcribe(context, wavFile, recordedSeconds, gate = false, handedOver = handedOver)
                 } else {
+                    outcome = "unexpectedError"
                     _state.value = UiState.Error(appContext.getString(R.string.dictate__error_unknown))
+                }
+            } finally {
+                val done = outcome
+                DiagLog.i("Dictate", "realtime finished outcome=${done ?: "batchFallback"} target=$target")
+                if (done != null && target == OutputTarget.RECOGNITION_SERVICE) {
+                    dev.patrickgold.florisboard.dictate.recognition.RecognitionBridge.completeOutcome(done)
                 }
             }
         }

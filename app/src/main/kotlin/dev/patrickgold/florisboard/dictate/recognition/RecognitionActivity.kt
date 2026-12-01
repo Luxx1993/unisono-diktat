@@ -39,7 +39,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.patrickgold.florisboard.R
@@ -64,6 +66,9 @@ class RecognitionActivity : ComponentActivity() {
     private var orb: AudioReactiveCloudOrbView? = null
     private var finished = false
     private var callerIsKeyboard = false
+
+    /** The words so far, while realtime transcription streams (empty in batch mode or with "only when stopping"). */
+    private val liveText = mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -176,12 +181,29 @@ class RecognitionActivity : ComponentActivity() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // Realtime: what has been understood so far, the latest words in view. The field itself
+                    // is behind this popup; the finished text goes there when it closes.
+                    val live = liveText.value
+                    if (live.isNotBlank()) {
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = if (live.length > LIVE_TEXT_MAX) "…" + live.takeLast(LIVE_TEXT_MAX) else live,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 5,
+                            overflow = TextOverflow.Clip,
+                        )
+                    }
                 }
             }
         }
     }
 
     private val host = object : RecognitionSession.Host {
+        override fun onPartial(text: String) {
+            liveText.value = text.trim()
+        }
+
         override fun onResults(text: String) {
             DiagLog.i("VoicePopup", "results len=${text.length} finished=$finished")
             if (finished) return
@@ -251,5 +273,10 @@ class RecognitionActivity : ComponentActivity() {
         orb?.stop()
         orb = null
         super.onDestroy()
+    }
+
+    private companion object {
+        /** Characters of live text shown in the popup: the tail, so the newest words stay visible. */
+        const val LIVE_TEXT_MAX = 220
     }
 }
