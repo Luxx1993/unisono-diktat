@@ -63,10 +63,16 @@ class RecognitionActivity : ComponentActivity() {
     private var session: RecognitionSession? = null
     private var orb: AudioReactiveCloudOrbView? = null
     private var finished = false
+    private var callerIsKeyboard = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        DiagLog.i("VoicePopup", "open caller=${callingPackage} state=${DictateController.state.value.javaClass.simpleName}")
+        DiagLog.i(
+            "VoicePopup",
+            "open caller=${callingPackage} state=${DictateController.state.value.javaClass.simpleName} " +
+                "extras=${intent?.extras?.keySet()?.sorted()?.joinToString(",") { it.substringAfterLast('.') }}",
+        )
+        callerIsKeyboard = RecognitionInsertFallback.isKeyboard(this, callingPackage)
         val cloud = AudioReactiveCloudOrbView(this)
         orb = cloud
         // The same cloud as the floating button, in the palette chosen for it.
@@ -96,6 +102,9 @@ class RecognitionActivity : ComponentActivity() {
         val statusRes = when (state) {
             is DictateController.UiState.Transcribing, is DictateController.UiState.Rewording ->
                 R.string.dictate__voice_input_transcribing
+            // Before the recorder runs (audio focus, a Bluetooth headset switching to its microphone):
+            // "listening" here made people start talking into a microphone that was not open yet.
+            is DictateController.UiState.Idle -> R.string.dictate__voice_input_preparing
             else -> R.string.dictate__voice_input_listening
         }
         val orbMode = when (state) {
@@ -176,10 +185,14 @@ class RecognitionActivity : ComponentActivity() {
             DiagLog.i("VoicePopup", "results len=${text.length} finished=$finished")
             if (finished) return
             finished = true
-            setResult(
-                RESULT_OK,
-                Intent().putStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS, arrayListOf(text)),
-            )
+            // Like Google's recognizer: the text plus one confidence per entry. Callers that read the
+            // scores without checking for them get nothing to insert when the array is missing.
+            val data = Intent()
+                .putStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS, arrayListOf(text))
+                .putExtra(RecognizerIntent.EXTRA_CONFIDENCE_SCORES, floatArrayOf(1f))
+            deliverViaPendingIntent(data)
+            setResult(RESULT_OK, data)
+            if (callerIsKeyboard) RecognitionInsertFallback.watch(applicationContext, text, callingPackage)
             finish()
         }
 
@@ -190,6 +203,29 @@ class RecognitionActivity : ComponentActivity() {
             setResult(RESULT_CANCELED)
             finish()
         }
+    }
+
+    /**
+     * A caller may ask for the result through a [PendingIntent][android.app.PendingIntent]
+     * ([RecognizerIntent.EXTRA_RESULTS_PENDINGINTENT]) instead of the activity result, typically one that
+     * is not an activity itself. It is sent in addition to [setResult]; a caller uses one or the other.
+     */
+    private fun deliverViaPendingIntent(data: Intent) {
+        val extras = intent?.extras ?: return
+        val pending = androidx.core.os.BundleCompat.getParcelable(
+            extras,
+            RecognizerIntent.EXTRA_RESULTS_PENDINGINTENT,
+            android.app.PendingIntent::class.java,
+        ) ?: return
+        val fillIn = Intent(data)
+        androidx.core.os.BundleCompat.getParcelable(
+            extras,
+            RecognizerIntent.EXTRA_RESULTS_PENDINGINTENT_BUNDLE,
+            Bundle::class.java,
+        )?.let { fillIn.putExtras(it) }
+        runCatching { pending.send(this, RESULT_OK, fillIn) }
+            .onSuccess { DiagLog.i("VoicePopup", "results sent via PendingIntent") }
+            .onFailure { DiagLog.i("VoicePopup", "PendingIntent failed: ${it.javaClass.simpleName}") }
     }
 
     private fun cancelAndFinish() {

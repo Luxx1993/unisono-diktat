@@ -4366,6 +4366,9 @@ object DictateController {
         val activated = router.activate()
         val source = if (activated) MediaRecorder.AudioSource.VOICE_COMMUNICATION else localSource
         logAudioRoute(if (activated) "active" else "unavailable", source)
+        if (activated && router.lastWaitMs > 0) {
+            Log.i(LATENCY_LOG_TAG, "phase=bluetoothWait waitMs=${router.lastWaitMs} confirmed=${router.lastConfirmed}")
+        }
         return source
     }
 

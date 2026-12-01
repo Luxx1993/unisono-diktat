@@ -278,6 +278,7 @@
     <string name="dictate__no_speech_detected">Keine Sprache erkannt</string>
     <string name="dictate__voice_input_listening">Höre zu …</string>
     <string name="dictate__voice_input_transcribing">Transkribiere …</string>
+    <string name="dictate__voice_input_preparing">Mikrofon wird vorbereitet …</string>
     <string name="dictate__voice_input_hint">Zum Senden tippen</string>
     <string name="dictate__voice_ime_label">diktat Spracheingabe</string>
     <string name="dictate__error_no_api_key">Kein API-Schlüssel gesetzt – richte ihn in den diktat-Einstellungen ein.</string>
