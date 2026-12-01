@@ -16,6 +16,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
  * A small diagnostics log the user can copy from the About page and send along with a bug report.
@@ -33,8 +34,16 @@ object DiagLog {
     private const val FILE_NAME = "diagnostics.log"
 
     private val lines = ArrayDeque<String>()
+    @Volatile
     private var file: File? = null
+
+    // SimpleDateFormat is not thread-safe, and lines come from the main thread, OkHttp's threads and the IO
+    // pool at once: formatted only under the lock below.
     private val time = SimpleDateFormat("dd.MM. HH:mm:ss.SSS", Locale.GERMANY)
+
+    // One thread for the file, so writes keep their order and no caller (the main thread included) waits
+    // on the disk.
+    private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "diktat-diaglog").apply { isDaemon = true } }
 
     fun init(context: Context) {
         val f = File(context.filesDir, FILE_NAME)
@@ -48,24 +57,28 @@ object DiagLog {
 
     fun i(tag: String, message: String) {
         runCatching { Log.i(tag, message) }
-        val line = "${time.format(Date())} [$tag] $message"
-        synchronized(lines) {
-            lines.addLast(line)
-            while (lines.size > MAX_LINES) lines.removeFirst()
+        val line = synchronized(lines) {
+            "${time.format(Date())} [$tag] $message".also {
+                lines.addLast(it)
+                while (lines.size > MAX_LINES) lines.removeFirst()
+            }
         }
-        file?.let { f -> runCatching { f.appendText(line + "\n") } }
-        trimFileIfLarge()
+        val f = file ?: return
+        io.execute {
+            runCatching { f.appendText(line + "\n") }
+            trimFileIfLarge(f)
+        }
     }
 
     fun text(): String = synchronized(lines) { lines.joinToString("\n") }
 
     fun clear() {
         synchronized(lines) { lines.clear() }
-        file?.let { runCatching { it.writeText("") } }
+        val f = file ?: return
+        io.execute { runCatching { f.writeText("") } }
     }
 
-    private fun trimFileIfLarge() {
-        val f = file ?: return
+    private fun trimFileIfLarge(f: File) {
         if (f.length() < 256 * 1024) return
         runCatching { f.writeText(text() + "\n") }
     }

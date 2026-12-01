@@ -17,6 +17,7 @@ import android.content.IntentFilter
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
@@ -56,10 +57,19 @@ class BluetoothMicRouter(context: Context) {
     /** Attempts to route capture to the Bluetooth mic. Returns true if it is now active. */
     suspend fun activate(): Boolean {
         if (!isAvailable()) return false
-        activated = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            activateModern()
-        } else {
-            activateLegacy()
+        activated = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                activateModern()
+            } else {
+                activateLegacy()
+            }
+        } catch (c: CancellationException) {
+            // Cancelled while waiting for the headset (the user closed the popup, say): the route was
+            // already requested, and [deactivate] only undoes what is marked active. Left alone, the phone
+            // stayed in call audio with the headset's microphone open after the dictation was gone.
+            activated = true
+            deactivate()
+            throw c
         }
         return activated
     }

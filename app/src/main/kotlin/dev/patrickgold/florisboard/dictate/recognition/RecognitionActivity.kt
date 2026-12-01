@@ -191,8 +191,9 @@ class RecognitionActivity : ComponentActivity() {
             val data = Intent()
                 .putStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS, arrayListOf(text))
                 .putExtra(RecognizerIntent.EXTRA_CONFIDENCE_SCORES, floatArrayOf(1f))
-            deliverViaPendingIntent(data)
-            setResult(RESULT_OK, data)
+            // RecognizerIntent: the PendingIntent is the *alternative* to the activity result. A caller that
+            // passed one and also waits for a result would otherwise get the text twice.
+            if (deliverViaPendingIntent(data)) setResult(RESULT_OK) else setResult(RESULT_OK, data)
             if (callerIsKeyboard) RecognitionInsertFallback.watch(applicationContext, text, callingPackage)
             finish()
         }
@@ -209,24 +210,25 @@ class RecognitionActivity : ComponentActivity() {
     /**
      * A caller may ask for the result through a [PendingIntent][android.app.PendingIntent]
      * ([RecognizerIntent.EXTRA_RESULTS_PENDINGINTENT]) instead of the activity result, typically one that
-     * is not an activity itself. It is sent in addition to [setResult]; a caller uses one or the other.
+     * is not an activity itself. Returns whether the results went out that way.
      */
-    private fun deliverViaPendingIntent(data: Intent) {
-        val extras = intent?.extras ?: return
+    private fun deliverViaPendingIntent(data: Intent): Boolean {
+        val extras = intent?.extras ?: return false
         val pending = androidx.core.os.BundleCompat.getParcelable(
             extras,
             RecognizerIntent.EXTRA_RESULTS_PENDINGINTENT,
             android.app.PendingIntent::class.java,
-        ) ?: return
+        ) ?: return false
         val fillIn = Intent(data)
         androidx.core.os.BundleCompat.getParcelable(
             extras,
             RecognizerIntent.EXTRA_RESULTS_PENDINGINTENT_BUNDLE,
             Bundle::class.java,
         )?.let { fillIn.putExtras(it) }
-        runCatching { pending.send(this, RESULT_OK, fillIn) }
+        return runCatching { pending.send(this, RESULT_OK, fillIn) }
             .onSuccess { DiagLog.i("VoicePopup", "results sent via PendingIntent") }
             .onFailure { DiagLog.i("VoicePopup", "PendingIntent failed: ${it.javaClass.simpleName}") }
+            .isSuccess
     }
 
     private fun cancelAndFinish() {

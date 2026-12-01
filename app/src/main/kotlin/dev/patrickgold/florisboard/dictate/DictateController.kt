@@ -1152,6 +1152,10 @@ object DictateController {
             DiagLog.i("Recognition", "startRecognition ignored: busy")
             return
         }
+        // An error left over from an earlier dictation is not this request's: the popup drew it as a red
+        // cloud until the recorder ran ("first open red", most visibly while a Bluetooth headset switched).
+        // startRecording replaces it anyway once recording starts; this only makes that happen up front.
+        if (_state.value is UiState.Error) _state.value = UiState.Idle
         outputTarget = OutputTarget.RECOGNITION_SERVICE
         noteMode = false
         recognitionFieldSensitive = sensitiveField
