@@ -43,6 +43,13 @@ class RecognitionSession(
     private val host: Host,
     /** The caller's field is a password or incognito field: keep the dictation out of the history (#383). */
     private val sensitiveField: Boolean = false,
+    /**
+     * True: stop by itself after [END_SILENCE_MS] of quiet once speech was heard, as a system recognizer
+     * is expected to (callers of [DictateRecognitionService] may never say stop). False, for the popup
+     * the user ends with a tap: pauses to think never end the recording; the silence is cut out before
+     * the upload instead ("Stille kürzen"). Only the generous [UserEndedLimits] still apply.
+     */
+    private val endOnSilence: Boolean = true,
 ) {
     /** Receives lifecycle + result callbacks; the service maps these to its `RecognitionService.Callback`,
      *  the activity updates its UI and returns an activity result. Only [onResults]/[onError] are required. */
@@ -54,6 +61,9 @@ class RecognitionSession(
         fun onResults(text: String)
         fun onError(code: Int)
     }
+
+    private val noSpeechTimeoutMs = if (endOnSilence) NO_SPEECH_TIMEOUT_MS else UserEndedLimits.NO_SPEECH_TIMEOUT_MS
+    private val maxRecordingMs = if (endOnSilence) MAX_RECORDING_MS else UserEndedLimits.MAX_RECORDING_MS
 
     private val buffer = StringBuilder()
     private val scope = CoroutineScope(Dispatchers.Main.immediate + Job())
@@ -91,16 +101,19 @@ class RecognitionSession(
                 }
                 val elapsed = now - startedMs
                 when {
-                    speechStarted && now - lastLoudMs >= END_SILENCE_MS -> {
+                    endOnSilence && speechStarted && now - lastLoudMs >= END_SILENCE_MS -> {
                         DiagLog.i("Recognition", "auto-stop after silence")
                         stop(); return@launch
                     }
-                    !speechStarted && elapsed >= NO_SPEECH_TIMEOUT_MS -> {
-                        DiagLog.i("Recognition", "no speech detected for ${NO_SPEECH_TIMEOUT_MS / 1000} s (level never reached $SPEECH_LEVEL)")
+                    !speechStarted && elapsed >= noSpeechTimeoutMs -> {
+                        DiagLog.i("Recognition", "no speech detected for ${noSpeechTimeoutMs / 1000} s (level never reached $SPEECH_LEVEL)")
                         failAndCancel(SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
                         return@launch
                     }
-                    elapsed >= MAX_RECORDING_MS -> { stop(); return@launch }
+                    elapsed >= maxRecordingMs -> {
+                        DiagLog.i("Recognition", "stopped at the ${maxRecordingMs / 60_000} min limit")
+                        stop(); return@launch
+                    }
                 }
                 delay(POLL_INTERVAL_MS)
             }
@@ -212,5 +225,14 @@ class RecognitionSession(
 
         /** Hard cap on a single recognition recording (3 minutes). */
         private const val MAX_RECORDING_MS = 180_000L
+    }
+
+    /** Limits for a recording the user ends with a tap (`endOnSilence = false`). */
+    private object UserEndedLimits {
+        /** A popup opened by mistake must not record forever: nothing said for this long ends it. */
+        const val NO_SPEECH_TIMEOUT_MS = 30_000L
+
+        /** Hard cap, as for the floating button's long dictations (10 minutes). */
+        const val MAX_RECORDING_MS = 600_000L
     }
 }

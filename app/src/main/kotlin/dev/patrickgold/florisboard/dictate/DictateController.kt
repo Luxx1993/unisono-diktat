@@ -1851,7 +1851,10 @@ object DictateController {
                 // Both fail open (treated as speech, left untrimmed) if the check can't run.
                 val skipSilent = prefs.dictate.skipSilentRecordings.get()
                 val trimGaps = prefs.dictate.trimSilentGaps.get()
-                val longform = prefs.dictate.longformMode.get().isEnabled
+                // Whether *this* recording was cut into segments, not whether long-form is switched on:
+                // the setting alone used to skip gate and trimming for recordings that never used it,
+                // such as SwiftKey's voice input (always one piece) and press-and-hold.
+                val longform = segmentedActive
                 if (gate && !longform && (skipSilent || trimGaps)) {
                     val gateStartedNanos = SystemClock.elapsedRealtimeNanos()
                     if (trimGaps) {

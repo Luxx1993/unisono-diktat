@@ -80,7 +80,8 @@ class RecognitionActivity : ComponentActivity() {
         runCatching { orbPrefs.dictate.floatingButtonColor.get() }.getOrNull()?.let {
             cloud.setColors(CloudPalette.forColor(it.toArgb()))
         }
-        session = RecognitionSession(applicationContext, host).also { it.start() }
+        // Ended with a tap, never by a pause: thinking for a moment must not send half a sentence.
+        session = RecognitionSession(applicationContext, host, endOnSilence = false).also { it.start() }
 
         setContent {
             val prefs by FlorisPreferenceStore

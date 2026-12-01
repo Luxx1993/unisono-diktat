@@ -177,7 +177,7 @@ class DictateVoiceInputMethodService : InputMethodService() {
         showCapturing(R.string.dictate__voice_input_listening)
         val s = CoroutineScope(Dispatchers.Main + Job())
         scope = s
-        session = RecognitionSession(applicationContext, host, sensitiveField = keepsOutOfHistory(info))
+        session = RecognitionSession(applicationContext, host, sensitiveField = keepsOutOfHistory(info), endOnSilence = false)
             .also { it.start() }
         s.launch { DictateController.audioLevel.collect { orb?.setLevel(it) } }
         s.launch { DictateController.state.collect { updateUi(it) } }
