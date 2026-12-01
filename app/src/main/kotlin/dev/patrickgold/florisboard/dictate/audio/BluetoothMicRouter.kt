@@ -94,6 +94,7 @@ class BluetoothMicRouter(context: Context) {
         val device = am.availableCommunicationDevices.firstOrNull {
             it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
         } ?: return false
+        lastDeviceName = device.productName?.toString().orEmpty()
         lastWaitMs = 0L
         val alreadyRouted = runCatching { am.communicationDevice?.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
             .getOrDefault(false)
@@ -148,6 +149,10 @@ class BluetoothMicRouter(context: Context) {
     var lastWaitMs: Long = 0L
         private set
     var lastConfirmed: Boolean = true
+        private set
+
+    /** The name of the Bluetooth device the microphone was routed to (e.g. "Galaxy Buds"), for the log. */
+    var lastDeviceName: String = ""
         private set
 
     @Suppress("DEPRECATION")

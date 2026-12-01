@@ -4375,6 +4375,11 @@ object DictateController {
         if (activated && router.lastWaitMs > 0) {
             Log.i(LATENCY_LOG_TAG, "phase=bluetoothWait waitMs=${router.lastWaitMs} confirmed=${router.lastConfirmed}")
         }
+        if (activated) {
+            // Which Bluetooth device got the microphone: a watch or car kit offering the call profile
+            // takes it just like a headset, and then the dictation records silence from across the room.
+            DiagLog.i("Dictate", "bluetooth mic device=\"${router.lastDeviceName}\"")
+        }
         return source
     }
 
