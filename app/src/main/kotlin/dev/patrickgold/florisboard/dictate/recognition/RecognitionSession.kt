@@ -13,6 +13,7 @@ package dev.patrickgold.florisboard.dictate.recognition
 import android.content.Context
 import android.speech.SpeechRecognizer
 import dev.patrickgold.florisboard.dictate.DictateController
+import dev.patrickgold.florisboard.dictate.DiagLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,6 +63,7 @@ class RecognitionSession(
     private var completed = false
 
     fun start() {
+        DiagLog.i("Recognition", "session start host=${host.javaClass.name.substringAfterLast('.')}")
         RecognitionBridge.register(this)
         DictateController.startRecognition(appContext, sensitiveField)
         watchdog = scope.launch {
@@ -84,8 +86,12 @@ class RecognitionSession(
                 }
                 val elapsed = now - startedMs
                 when {
-                    speechStarted && now - lastLoudMs >= END_SILENCE_MS -> { stop(); return@launch }
+                    speechStarted && now - lastLoudMs >= END_SILENCE_MS -> {
+                        DiagLog.i("Recognition", "auto-stop after silence")
+                        stop(); return@launch
+                    }
                     !speechStarted && elapsed >= NO_SPEECH_TIMEOUT_MS -> {
+                        DiagLog.i("Recognition", "no speech detected for ${NO_SPEECH_TIMEOUT_MS / 1000} s (level never reached $SPEECH_LEVEL)")
                         failAndCancel(SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
                         return@launch
                     }
@@ -115,6 +121,7 @@ class RecognitionSession(
 
     /** Stop capturing and transcribe; the outcome arrives asynchronously via [onOutcome]. */
     fun stop() {
+        DiagLog.i("Recognition", "session stop stopping=$stopping completed=$completed")
         if (stopping || completed) return
         stopping = true
         watchdog?.cancel()
@@ -124,6 +131,7 @@ class RecognitionSession(
 
     /** Abandon the recording without transcribing (the caller cancelled / went away). */
     fun cancel() {
+        DiagLog.i("Recognition", "session cancel completed=$completed")
         if (completed) return
         completed = true
         watchdog?.cancel()
@@ -135,6 +143,7 @@ class RecognitionSession(
     // --- RecognitionBridge callbacks -------------------------------------------------------------
 
     internal fun onResultText(text: String) {
+        DiagLog.i("Recognition", "result text len=${text.length}")
         buffer.append(text)
     }
 
@@ -145,6 +154,7 @@ class RecognitionSession(
     }
 
     internal fun onOutcome(outcome: String) {
+        DiagLog.i("Recognition", "outcome=$outcome bufferLen=${buffer.length} completed=$completed")
         if (completed) return
         completed = true
         watchdog?.cancel()

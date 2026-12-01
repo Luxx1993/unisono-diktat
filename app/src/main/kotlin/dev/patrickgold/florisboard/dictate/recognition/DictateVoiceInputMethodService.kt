@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.toArgb
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
+import dev.patrickgold.florisboard.dictate.DiagLog
 import dev.patrickgold.florisboard.dictate.DictateController
 import dev.patrickgold.florisboard.dictate.ui.AudioReactiveCloudOrbView
 import dev.patrickgold.florisboard.dictate.ui.CloudPalette
@@ -171,6 +172,7 @@ class DictateVoiceInputMethodService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        DiagLog.i("VoiceIME", "startInputView pkg=${info?.packageName} restarting=$restarting state=${DictateController.state.value.javaClass.simpleName} oldSession=${session != null}")
         committed = false
         showCapturing(R.string.dictate__voice_input_listening)
         val s = CoroutineScope(Dispatchers.Main + Job())
@@ -182,6 +184,7 @@ class DictateVoiceInputMethodService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishing: Boolean) {
+        DiagLog.i("VoiceIME", "finishInputView finishing=$finishing committed=$committed")
         endSession()
         super.onFinishInputView(finishing)
     }
@@ -289,11 +292,14 @@ class DictateVoiceInputMethodService : InputMethodService() {
     private val host = object : RecognitionSession.Host {
         override fun onResults(text: String) {
             committed = true
-            currentInputConnection?.commitText(text, 1)
+            val ic = currentInputConnection
+            val ok = ic?.commitText(text, 1)
+            DiagLog.i("VoiceIME", "results len=${text.length} inputConnection=${ic != null} commitText=$ok")
             leaveBackToCaller()
         }
 
         override fun onError(code: Int) {
+            DiagLog.i("VoiceIME", "error code=$code state=${DictateController.state.value.javaClass.simpleName}")
             // A failure with a kept recording stays on screen so it can be acted on; everything else
             // (no speech, a cancelled session) has nothing to offer and hands control back as before.
             val error = DictateController.state.value as? DictateController.UiState.Error
@@ -311,6 +317,8 @@ class DictateVoiceInputMethodService : InputMethodService() {
 
     /** Hand control back to the keyboard that invoked us; fall back to just hiding if that fails. */
     private fun leaveBackToCaller() {
-        if (!switchToPreviousInputMethod()) requestHideSelf(0)
+        val switched = switchToPreviousInputMethod()
+        DiagLog.i("VoiceIME", "leave switchedBack=$switched")
+        if (!switched) requestHideSelf(0)
     }
 }

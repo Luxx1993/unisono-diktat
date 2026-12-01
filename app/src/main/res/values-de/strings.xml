@@ -46,6 +46,11 @@
     <string name="about__data_attributions__title">Daten- und Modell-Lizenzen</string>
     <string name="about__data_attributions__summary">Lizenzen der lokalen Modelle, Wörterbücher und Sprachdaten</string>
     <string name="about__version__title" comment="Preference title">Version</string>
+    <string name="about__diagnostics_copy__title">Diagnoseprotokoll kopieren</string>
+    <string name="about__diagnostics_copy__summary">Was bei den letzten Diktaten passiert ist, ohne Schlüssel und ohne diktierten Text</string>
+    <string name="about__diagnostics_copied">Diagnoseprotokoll kopiert</string>
+    <string name="about__diagnostics_clear__title">Diagnoseprotokoll leeren</string>
+    <string name="about__diagnostics_cleared">Diagnoseprotokoll geleert</string>
     <string name="app_update__title">App aktualisieren</string>
     <string name="app_update__idle">Version {version} · tippen, um nach einer neuen zu suchen</string>
     <string name="app_update__checking">Suche nach einer neuen Version …</string>

@@ -45,6 +45,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.apptheme.FlorisAppTheme
+import dev.patrickgold.florisboard.dictate.DiagLog
 import dev.patrickgold.florisboard.dictate.DictateController
 import dev.patrickgold.florisboard.dictate.ui.AudioReactiveCloudOrbView
 import dev.patrickgold.florisboard.dictate.ui.CloudPalette
@@ -65,6 +66,7 @@ class RecognitionActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiagLog.i("VoicePopup", "open caller=${callingPackage} state=${DictateController.state.value.javaClass.simpleName}")
         val cloud = AudioReactiveCloudOrbView(this)
         orb = cloud
         // The same cloud as the floating button, in the palette chosen for it.
@@ -171,6 +173,7 @@ class RecognitionActivity : ComponentActivity() {
 
     private val host = object : RecognitionSession.Host {
         override fun onResults(text: String) {
+            DiagLog.i("VoicePopup", "results len=${text.length} finished=$finished")
             if (finished) return
             finished = true
             setResult(
@@ -181,6 +184,7 @@ class RecognitionActivity : ComponentActivity() {
         }
 
         override fun onError(code: Int) {
+            DiagLog.i("VoicePopup", "error code=$code finished=$finished")
             if (finished) return
             finished = true
             setResult(RESULT_CANCELED)
@@ -189,6 +193,7 @@ class RecognitionActivity : ComponentActivity() {
     }
 
     private fun cancelAndFinish() {
+        DiagLog.i("VoicePopup", "cancelled by tap outside or back finished=$finished")
         if (finished) return
         finished = true
         session?.cancel()

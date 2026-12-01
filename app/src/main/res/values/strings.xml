@@ -58,6 +58,11 @@
     <string name="about__title" comment="Title of About activity">About</string>
 
     <string name="about__version__title" comment="Preference title">Version</string>
+    <string name="about__diagnostics_copy__title">Copy diagnostics log</string>
+    <string name="about__diagnostics_copy__summary">What happened during the last dictations, without keys or dictated text</string>
+    <string name="about__diagnostics_copied">Diagnostics log copied</string>
+    <string name="about__diagnostics_clear__title">Clear diagnostics log</string>
+    <string name="about__diagnostics_cleared">Diagnostics log cleared</string>
     <string name="app_update__title" comment="Settings row that updates the app from GitHub">Update app</string>
     <string name="app_update__idle" comment="Subtitle; placeholder is the installed version">Version {version} · tap to check for a new one</string>
     <string name="app_update__checking">Checking for a new version …</string>

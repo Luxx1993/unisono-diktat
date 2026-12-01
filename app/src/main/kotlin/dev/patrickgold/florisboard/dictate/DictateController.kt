@@ -19,7 +19,6 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import android.util.Log
 import android.widget.Toast
 import android.content.Intent
 import android.net.Uri
@@ -472,6 +471,10 @@ object DictateController {
      * dictation as well (see [foreignDictationInFlight]).
      */
     private var outputTarget = OutputTarget.OVERLAY
+        set(value) {
+            if (field != value) DiagLog.i("Dictate", "outputTarget ${field} -> $value")
+            field = value
+        }
 
     /**
      * The dictation in progress is a note: its text goes to the notes folder and the clipboard, not into a field.
@@ -1140,11 +1143,15 @@ object DictateController {
      * it is the one entry point that sees the caller's field.
      */
     fun startRecognition(context: Context, sensitiveField: Boolean = false) {
+        DiagLog.i("Recognition", "startRecognition state=${_state.value.javaClass.simpleName} startJobActive=${startJob?.isCompleted == false}")
         // Busy with another dictation → ignore; the service will time out and report an error.
         if (_state.value is UiState.Recording ||
             _state.value is UiState.Transcribing ||
             _state.value is UiState.Rewording
-        ) return
+        ) {
+            DiagLog.i("Recognition", "startRecognition ignored: busy")
+            return
+        }
         outputTarget = OutputTarget.RECOGNITION_SERVICE
         noteMode = false
         recognitionFieldSensitive = sensitiveField
@@ -1397,7 +1404,10 @@ object DictateController {
      * total; it is 0 for a normal recording.
      */
     private fun startRecording(context: Context, seedAccumulatedMs: Long = 0L) {
-        if (_state.value is UiState.Recording) return
+        if (_state.value is UiState.Recording) {
+            DiagLog.i("Dictate", "startRecording skipped: already recording")
+            return
+        }
         // A new dictation replaces one still waiting to be inserted; that one stays on the clipboard.
         pendingInsert = null
         // The state only turns to Recording at the very end of [startJob], after audio focus, Bluetooth SCO
@@ -1407,7 +1417,10 @@ object DictateController {
         // would ever stop it. It captured until the process died, into the same cache file (#147). A job
         // that was cancelled but is still unwinding counts as well, because its cleanup would otherwise reach
         // the recorder of the start that followed it.
-        if (startJob?.isCompleted == false) return
+        if (startJob?.isCompleted == false) {
+            DiagLog.i("Dictate", "startRecording skipped: previous start still running")
+            return
+        }
         val appContext = context.applicationContext
         // Before the credential check, not after: a missing key on the very first dictation is an error
         // a screen reader has to speak (#159), and the observer only hears what happens once it runs.
@@ -1494,6 +1507,7 @@ object DictateController {
                     if (pttStopSends) stopAndTranscribe(appContext) else cancelRecording()
                 }
             } catch (t: Throwable) {
+                DiagLog.i("Dictate", "start failed: ${t.javaClass.simpleName}: ${t.message?.take(160)} active=$isActive")
                 // Whatever this start had already opened goes with it. Only nulling [recorder] left the
                 // microphone running whenever something after `start` threw, and a realtime socket opened
                 // ahead of a busy microphone stayed connected with nothing to send (#147).
@@ -2166,6 +2180,7 @@ object DictateController {
                 // System voice input (#67): hand the terminal outcome back to the RecognitionService so it
                 // delivers results / an error to the calling app. One hook covers every path (success,
                 // no-speech, prompt-echo, API/unexpected error) since `outcome` is set before each return.
+                DiagLog.i("Dictate", "transcribe finished outcome=$outcome target=$outputTarget")
                 if (outputTarget == OutputTarget.RECOGNITION_SERVICE) {
                     dev.patrickgold.florisboard.dictate.recognition.RecognitionBridge.completeOutcome(outcome)
                 }
@@ -3246,6 +3261,7 @@ object DictateController {
             }
             committed = typedCommitLanded(results)
         }
+        DiagLog.i("Dictate", "commitOutput len=${text.length} sink=${sink.javaClass.simpleName} committed=$committed")
         // No auto-enter on an empty result (e.g. silence): don't fire a stray newline into the field (#124),
         // and none when nothing landed either (#278) — an Enter on a swallowed insert sends an empty message.
         if (committed && prefs.dictate.autoEnter.get()) {
@@ -4610,4 +4626,10 @@ object DictateController {
      * would eventually have finished. The slider goes to 600 s for exactly that case.
      */
     private fun localTimeoutMillis(): Long = prefs.dictate.requestTimeout.get() * 1000L
+}
+
+/** Every log line of the controller also goes to the user-copyable [DiagLog]. */
+private object Log {
+    fun i(tag: String, message: String) = DiagLog.i(tag, message)
+    fun w(tag: String, message: String) = DiagLog.i(tag, "W: $message")
 }

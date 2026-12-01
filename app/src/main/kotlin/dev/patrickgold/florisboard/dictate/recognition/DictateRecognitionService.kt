@@ -10,6 +10,8 @@
 
 package dev.patrickgold.florisboard.dictate.recognition
 
+import dev.patrickgold.florisboard.dictate.DiagLog
+
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognitionService
@@ -33,6 +35,7 @@ class DictateRecognitionService : RecognitionService() {
     private var session: RecognitionSession? = null
 
     override fun onStartListening(recognizerIntent: Intent, listener: Callback) {
+        DiagLog.i("VoiceService", "startListening oldSession=${session != null}")
         session?.cancel()
         runCatching { listener.readyForSpeech(Bundle()) }
         session = RecognitionSession(applicationContext, hostFor(listener)).also { it.start() }
@@ -71,11 +74,13 @@ class DictateRecognitionService : RecognitionService() {
         }
 
         override fun onResults(text: String) {
-            runCatching { listener.results(resultsBundle(text)) }
+            val ok = runCatching { listener.results(resultsBundle(text)) }
+            DiagLog.i("VoiceService", "results len=${text.length} delivered=${ok.isSuccess}")
             session = null
         }
 
         override fun onError(code: Int) {
+            DiagLog.i("VoiceService", "error code=$code")
             runCatching { listener.error(code) }
             session = null
         }
