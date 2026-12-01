@@ -448,20 +448,20 @@ object ProviderRegistry {
         // Voxtral 3 (Mistral docs, 2026-11): Mini is the default, Small the most accurate. voxtral-mini-latest points at
         // voxtral-mini-2602, deprecated on 2026-10-31 and switched off on 2027-04-30; a stored choice of it moves to
         // Mini 3 (RETIRED_MODELS in the app).
-        defaultTranscriptionModel = "voxtral-mini-transcribe-3-0",
-        curatedTranscriptionModels = listOf("voxtral-mini-transcribe-3-0", "voxtral-small-transcribe-3-0"),
+        defaultTranscriptionModel = "voxtral-mini-transcribe-3",
+        curatedTranscriptionModels = listOf("voxtral-mini-transcribe-3", "voxtral-small-transcribe-3"),
         // Text cleanup: Small 4 is fast and cheap; Large 4 is a preview; Ministral 8B the smallest sensible one.
         // mistral-medium-3-5 and mistral-large-2512 (and their -latest aliases) are deprecated since 2026-10-31.
         defaultChatModel = "mistral-small-2603",
         curatedChatModels = listOf("mistral-small-2603", "mistral-large-4", "ministral-8b-2512"),
         // Realtime (#128): the raw WebSocket needs ?model=… (without it the handshake is refused with 403) and
-        // speaks the messages of Mistral's Python SDK, see MistralRealtimeSession. -3-0 is the Voxtral 3 model of
-        // mistral.ai/news/voxtral-3.
+        // speaks the messages of Mistral's Python SDK, see MistralRealtimeSession. -3 is the Voxtral 3 model as the API
+        // takes it; the -3-0 of Mistral's model table is a catalog name the API refuses ("Invalid model").
         supportsRealtime = true,
         realtimeApi = RealtimeApi.MISTRAL_VOXTRAL,
         // 2602 is deprecated since 2026-10-31 (off 2027-04-30); Voxtral 3 realtime is the default.
-        defaultRealtimeModel = "voxtral-mini-transcribe-realtime-3-0",
-        curatedRealtimeModels = listOf("voxtral-mini-transcribe-realtime-3-0"),
+        defaultRealtimeModel = "voxtral-mini-transcribe-realtime-3",
+        curatedRealtimeModels = listOf("voxtral-mini-transcribe-realtime-3"),
         // "By default, your data is hosted in the European Union" (Mistral help centre, updated
         // 2026-08-12). The same page names a separate US endpoint, which this base URL is not, and
         // subprocessors outside the EU for some features.
