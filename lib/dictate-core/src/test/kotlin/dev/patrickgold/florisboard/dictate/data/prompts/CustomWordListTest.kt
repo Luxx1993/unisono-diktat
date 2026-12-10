@@ -40,6 +40,28 @@ class CustomWordListTest : FunSpec({
         }
     }
 
+    context("the Wörterbuch's add field takes a whole list") {
+        test("commas, semicolons and line breaks separate, blanks are dropped") {
+            CustomWordList.splitInput(" Acme, Kubernetes;OAuth\n\nNode 2.0 ,, ") shouldContainExactly
+                listOf("Acme", "Kubernetes", "OAuth", "Node 2.0")
+        }
+
+        test("a single term is a list of one") {
+            CustomWordList.splitInput("  Open Source Software ") shouldContainExactly
+                listOf("Open Source Software")
+        }
+
+        test("only what is new is added, once, in the order typed, spelled as typed") {
+            val existing = listOf("Acme", "OAuth")
+            CustomWordList.newEntries(existing, "oauth, Kubernetes, Grafana, kubernetes, ACME, Zeta") shouldContainExactly
+                listOf("Kubernetes", "Grafana", "Zeta")
+        }
+
+        test("a list that is all known adds nothing") {
+            CustomWordList.newEntries(listOf("Acme"), "acme, , ACME").isEmpty().shouldBeTrue()
+        }
+    }
+
     context("parseFile repairs what a file brings that a settings dialog never would") {
         test("one word per line, bullets, numbering, quotes and a stray full stop") {
             val parse = CustomWordList.parseFile(

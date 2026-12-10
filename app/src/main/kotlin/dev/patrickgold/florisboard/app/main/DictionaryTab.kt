@@ -79,14 +79,22 @@ internal fun DictionaryTab() {
     val words = remember(raw) { CustomWordList.parse(raw) }
     var query by rememberSaveable { mutableStateOf("") }
     val term = query.trim()
-    val shown = if (term.isEmpty()) words else words.filter { it.contains(term, ignoreCase = true) }
-    val canAdd = term.isNotEmpty() && words.none { it.equals(term, ignoreCase = true) } &&
-        !term.contains(',') && !term.contains('\n')
+    // A comma, semicolon or line break makes the field a list (December 2026): "A, B, C" pasted in one
+    // go adds all three. A list is not a search, so the chips below then show every word.
+    val isList = query.any { it == ',' || it == ';' || it == '\n' }
+    val toAdd = remember(query, words) { CustomWordList.newEntries(words, query) }
+    val alreadyKnown = remember(query, toAdd) {
+        CustomWordList.splitInput(query).distinctBy { it.lowercase() }.size - toAdd.size
+    }
+    val shown = if (term.isEmpty() || isList) words else words.filter { it.contains(term, ignoreCase = true) }
+    val canAdd = toAdd.isNotEmpty()
 
     fun add() {
         if (!canAdd) return
-        // Appended rather than rewritten, so a list kept in its own order and separators stays as it was.
-        val next = if (raw.isBlank()) term else raw.trimEnd() + "\n" + term
+        // Appended rather than rewritten, so a list kept in its own order and separators stays as it was;
+        // the new entries one per line, whatever separated them in the field.
+        val added = toAdd.joinToString("\n")
+        val next = if (raw.isBlank()) added else raw.trimEnd() + "\n" + added
         scope.launch { prefs.dictate.customWords.set(next) }
         query = ""
     }
@@ -109,7 +117,9 @@ internal fun DictionaryTab() {
             }
             BasicTextField(
                 value = query,
-                onValueChange = { query = it },
+                // A list pasted one per line arrives with its line breaks, which a one-line field would
+                // hide; shown as commas it reads as the list it is, and splits the same way.
+                onValueChange = { query = it.replace(LINE_BREAKS, ", ") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 textStyle = Unisono.Body.copy(color = c.textPrimary),
@@ -133,13 +143,26 @@ internal fun DictionaryTab() {
         ) {
             Icon(UnisonoIcons.Plus, contentDescription = null, tint = c.onAction, modifier = Modifier.size(18.dp))
             Text(
-                stringRes(R.string.main__dictionary_add, "word" to term),
+                if (toAdd.size == 1) {
+                    stringRes(R.string.main__dictionary_add, "word" to toAdd.first())
+                } else {
+                    stringRes(R.string.main__dictionary_add_many, "count" to toAdd.size)
+                },
                 style = Unisono.Caption.copy(fontSize = 15.sp),
                 color = c.onAction,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+    // Said rather than silently dropped: a pasted list of ten that adds seven must say where three went.
+    if (isList && alreadyKnown > 0) {
+        Text(
+            stringRes(R.string.main__dictionary_add_known, "count" to alreadyKnown),
+            modifier = Modifier.padding(horizontal = 18.dp),
+            style = Unisono.Label,
+            color = c.textSecondary,
+        )
     }
 
     var removing by remember { mutableStateOf<String?>(null) }
@@ -247,3 +270,6 @@ internal fun DictionaryTab() {
         }
     }
 }
+
+/** A line break and the blanks around it, as a pasted one-per-line list brings them. */
+private val LINE_BREAKS = Regex("""[ \t]*\R[ \t]*""")

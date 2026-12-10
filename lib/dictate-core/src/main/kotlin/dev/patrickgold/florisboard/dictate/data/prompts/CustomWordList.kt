@@ -97,6 +97,27 @@ object CustomWordList {
         .map { it.trim() }
         .filter { it.isNotEmpty() }
 
+    /**
+     * The entries typed or pasted into the Wörterbuch's add field: a comma, a semicolon or a line break
+     * separates them, so "A, B, C" or a list copied one per line goes in whole (December 2026). The
+     * semicolon only here, where the result is stored one per line: a list copied out of a spreadsheet
+     * often uses it, and the stored preference value never sees it.
+     */
+    fun splitInput(input: String): List<String> = input
+        .split(',', ';', '\n')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+
+    /**
+     * What of [input] (see [splitInput]) [existing] does not have yet, compared case-insensitively, each
+     * once, in the order typed. Spelled as typed and never cut at the budget: a list entered by hand is
+     * the user's own, and the settings row says what it costs.
+     */
+    fun newEntries(existing: List<String>, input: String): List<String> {
+        val known = existing.mapTo(HashSet()) { it.lowercase() }
+        return splitInput(input).filter { known.add(it.lowercase()) }
+    }
+
     /** What a file held: the entries worth keeping, and how much of it was neither of those. */
     data class FileParse(
         val words: List<String>,

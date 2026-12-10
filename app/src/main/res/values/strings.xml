@@ -939,8 +939,10 @@
     <string name="main__dictionary_subtitle">Names and technical terms that should always be spelled right.</string>
     <string name="main__dictionary_search">Search or add a term</string>
     <string name="main__dictionary_add">Add “{word}”</string>
+    <string name="main__dictionary_add_many">Add {count} words</string>
+    <string name="main__dictionary_add_known">{count} already in the dictionary</string>
     <string name="main__dictionary_words">Own words</string>
-    <string name="main__dictionary_words_empty">No words yet. Type one above to add it.</string>
+    <string name="main__dictionary_words_empty">No words yet. Type one above, or paste several separated by commas.</string>
     <string name="main__dictionary_no_match">No word matches.</string>
     <string name="main__dictionary_remove">Remove “{word}”?</string>
     <string name="main__dictionary_mappings">Replacements</string>
