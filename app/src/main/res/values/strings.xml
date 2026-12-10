@@ -843,6 +843,16 @@
     <string name="dictate__import_search" comment="Button and field label for searching inside the transcript">Search transcript</string>
     <string name="dictate__import_search_hits" comment="Match counter next to the search field; {current} is the match you are on, {total} how many there are">{current}/{total}</string>
     <string name="dictate__import_search_none" comment="Match counter when the search text appears nowhere">0/0</string>
+    <!-- Speakers and timestamps in a transcribed file: paragraphs read "[mm:ss] Speaker 1: Text". -->
+    <string name="dictate__import_speaker_default" comment="Name of a speaker nobody has renamed yet; {n} is their number in order of appearance">Speaker {n}</string>
+    <string name="dictate__import_speakers_found" comment="Line above a transcript with speakers; {count} is how many were told apart">Speakers: {count} · tap a name to rename it</string>
+    <string name="dictate__import_timestamps_only" comment="Line above a transcript with timestamps but no speakers">Tap a timestamp to play from there</string>
+    <string name="dictate__import_edit_text" comment="Button that turns the transcript with speakers into editable text">Edit</string>
+    <string name="dictate__import_editing_note" comment="Line above the transcript while it is being edited as plain text; the first change drops the speaker view">Typing here turns the speaker view into plain text.</string>
+    <string name="dictate__import_back_to_segments" comment="Button that goes back from editing to the transcript with speakers and timestamps">Speaker view</string>
+    <string name="dictate__import_no_speakers" comment="Line above a transcript from a service without speaker detection; {provider} is that service">{provider} returns the text only. Speakers and timestamps come with ElevenLabs, AssemblyAI, Mistral and Deepgram.</string>
+    <string name="dictate__import_rename_title" comment="Title of the dialog that renames a speaker">Rename speaker</string>
+    <string name="dictate__import_rename_hint" comment="Explanation in the rename dialog; {name} is the speaker's current name">Applies to every paragraph of {name}. Leave empty for the numbered name.</string>
     <string name="dictate__import_retry" comment="Button that starts the transcription over after it failed">Try again</string>
     <string name="dictate__import_no_file" comment="Shown when the share carried nothing we could read">No audio file was shared.</string>
     <string name="dictate__import_not_audio" comment="Shown when the shared file turned out to hold no sound at all">This file contains no audio.</string>

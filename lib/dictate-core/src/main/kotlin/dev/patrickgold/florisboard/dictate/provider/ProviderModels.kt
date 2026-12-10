@@ -111,8 +111,38 @@ data class TranscriptionRequest(
      * model thinking, not the upload — so the wrapping in [ProgressRequestBody] never happens there.
      */
     val onUpload: ((sent: Long, total: Long) -> Unit)? = null,
+    /**
+     * Ask for speakers and timestamps as well as the text, where the provider has them.
+     *
+     * Only the file-import screen sets it, for the same reason as [onUpload]: a recording of a
+     * meeting is where "who said what, when" is the point, while a dictation has one speaker and goes
+     * into a text field that has no use for either. Providers without diarization ignore it — see
+     * [supportsSpeakerSegments] for which ones answer it.
+     */
+    val diarize: Boolean = false,
 )
 
 data class TranscriptionResult(
     val text: String,
+    /**
+     * The transcript as timed paragraphs with speaker ids, when [TranscriptionRequest.diarize] asked
+     * for them and the provider sent them; empty otherwise, and then [text] is all there is.
+     */
+    val segments: List<TranscriptSegment> = emptyList(),
 )
+
+/**
+ * Whether a transcription over [api] with [model] at [baseUrl] can come back with speakers and
+ * timestamps when asked ([TranscriptionRequest.diarize]).
+ *
+ * Only the providers whose answer has been read against their own docs (December 2026):
+ * ElevenLabs (words with `speaker_id`), AssemblyAI's async API (`utterances`), Mistral's own Voxtral
+ * endpoint (`segments` with `speaker_id`) and Deepgram (`utterances`). AssemblyAI's Sync API has no
+ * diarization; Gladia has it, but its result shape is not verified yet, so it is not claimed.
+ */
+fun supportsSpeakerSegments(api: TranscriptionApi, baseUrl: String, model: String): Boolean = when (api) {
+    TranscriptionApi.ELEVENLABS_MULTIPART, TranscriptionApi.DEEPGRAM -> true
+    TranscriptionApi.ASSEMBLYAI_ASYNC -> !model.endsWith(ProviderRegistry.ASSEMBLYAI_SYNC_SUFFIX)
+    TranscriptionApi.OPENAI_MULTIPART -> isMistralVoxtral(baseUrl, model)
+    else -> false
+}

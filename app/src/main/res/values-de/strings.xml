@@ -581,6 +581,15 @@
     <string name="dictate__import_search">Im Transkript suchen</string>
     <string name="dictate__import_search_hits">{current}/{total}</string>
     <string name="dictate__import_search_none">0/0</string>
+    <string name="dictate__import_speaker_default">Sprecher {n}</string>
+    <string name="dictate__import_speakers_found">Sprecher: {count} · Namen antippen zum Umbenennen</string>
+    <string name="dictate__import_timestamps_only">Zeitstempel antippen, um dort abzuspielen</string>
+    <string name="dictate__import_edit_text">Bearbeiten</string>
+    <string name="dictate__import_editing_note">Wenn du hier tippst, wird aus der Sprecheransicht einfacher Text.</string>
+    <string name="dictate__import_back_to_segments">Sprecheransicht</string>
+    <string name="dictate__import_no_speakers">{provider} liefert nur den Text. Sprecher und Zeitstempel gibt es mit ElevenLabs, AssemblyAI, Mistral und Deepgram.</string>
+    <string name="dictate__import_rename_title">Sprecher umbenennen</string>
+    <string name="dictate__import_rename_hint">Gilt für alle Absätze von {name}. Leer lassen für den nummerierten Namen.</string>
     <string name="dictate__import_retry">Erneut versuchen</string>
     <string name="dictate__import_no_file">Es wurde keine Audiodatei geteilt.</string>
     <string name="dictate__import_not_audio">Diese Datei enthält kein Audio.</string>

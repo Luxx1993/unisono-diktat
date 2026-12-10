@@ -413,7 +413,19 @@ class OpenAiCompatibleClient(
         val httpRequest = buildMultipartTranscriptionRequest(request)
         val body = executeForBody(httpRequest, onRetry = onRetry)
         val response = decode(TranscriptionResponseDto.serializer(), body)
-        return TranscriptionResult(response.text.trim())
+        val segments = if (request.diarize && isMistralVoxtral(config.normalizedBaseUrl, request.model)) {
+            // Extras on top of a transcript that is already safe: an answer that cannot be read as
+            // segments still gives its text.
+            runCatching { decode(MistralSegmentsDto.serializer(), body).segments }.getOrDefault(emptyList())
+                .mapNotNull { s ->
+                    val start = s.start ?: return@mapNotNull null
+                    TranscriptSegment(start, s.end ?: start, s.speakerId, s.text)
+                }
+                .let { TranscriptSegments.merge(it) }
+        } else {
+            emptyList()
+        }
+        return TranscriptionResult(response.text.trim(), segments)
     }
 
     /** Builds the standard streaming multipart request shared by OpenAI-style STT endpoints. */
@@ -457,6 +469,14 @@ class OpenAiCompatibleClient(
                 }
                 if (!mistral && !request.prompt.isNullOrEmpty()) addFormDataPart("prompt", request.prompt)
                 if (temperature != null) addFormDataPart("temperature", temperature.toString())
+                // Mistral's diarization only comes with segment timestamps, and asking for it without
+                // them is refused. Each segment then carries `speaker_id` and its start and end in
+                // seconds. Should the endpoint refuse the pair anyway, the import asks again without
+                // (ImportTranscriber), so speakers can cost a retry but never the transcript.
+                if (mistral && request.diarize) {
+                    addFormDataPart("diarize", "true")
+                    addFormDataPart("timestamp_granularities", "segment")
+                }
             }
             .build()
         return Request.Builder()
@@ -736,6 +756,12 @@ class OpenAiCompatibleClient(
             .apply {
                 val lang = request.language
                 if (!lang.isNullOrEmpty() && lang != "detect") addFormDataPart("language_code", lang)
+                // Speakers and word timings (docs read 2026-12-10): `diarize` puts a `speaker_id` on
+                // every word, `timestamps_granularity=word` gives each its start and end in seconds.
+                if (request.diarize) {
+                    addFormDataPart("diarize", "true")
+                    addFormDataPart("timestamps_granularity", "word")
+                }
             }
             .build()
         val httpRequest = Request.Builder()
@@ -745,8 +771,31 @@ class OpenAiCompatibleClient(
             .build()
         val body = executeForBody(httpRequest, onRetry = onRetry)
         val response = decode(TranscriptionResponseDto.serializer(), body)
-        return TranscriptionResult(response.text.trim())
+        return TranscriptionResult(
+            text = response.text.trim(),
+            // Read on its own, so a word list that cannot be read costs the speakers, never the text.
+            segments = if (request.diarize) {
+                runCatching { elevenLabsSegments(decode(ElevenLabsWordsDto.serializer(), body).words) }
+                    .getOrDefault(emptyList())
+            } else {
+                emptyList()
+            },
+        )
     }
+
+    /** ElevenLabs' words, spacing tokens included, grouped into paragraphs by `speaker_id`. */
+    private fun elevenLabsSegments(words: List<ElevenLabsWordDto>): List<TranscriptSegment> =
+        TranscriptSegments.fromTokens(
+            words.map { word ->
+                TranscriptSegments.Token(
+                    text = word.text,
+                    start = word.start,
+                    end = word.end,
+                    speaker = word.speakerId,
+                    isSpacing = word.type == "spacing",
+                )
+            },
+        )
 
     /**
      * Deepgram (issue #143): the raw audio bytes are POSTed to `listen?model=…` (model + language as query
@@ -761,6 +810,10 @@ class OpenAiCompatibleClient(
             append(config.normalizedBaseUrl).append("listen?model=").append(request.model)
             append("&smart_format=true")
             if (lang != null) append("&language=").append(lang) else append("&detect_language=true")
+            // `diarize` numbers the speakers, `utterances` hands the transcript back in turns with
+            // their start and end in seconds (docs read 2026-12-10). `diarize` is the older of the two
+            // diarization switches and still served; sending `diarize_model` as well is refused.
+            if (request.diarize) append("&diarize=true&utterances=true")
         }
         val audioBody = request.audioBody()
         val httpRequest = Request.Builder()
@@ -771,7 +824,15 @@ class OpenAiCompatibleClient(
         val body = executeForBody(httpRequest, onRetry = onRetry)
         val response = decode(DeepgramResponseDto.serializer(), body)
         val text = response.results?.channels?.firstOrNull()?.alternatives?.firstOrNull()?.transcript.orEmpty()
-        return TranscriptionResult(text.trim())
+        val segments = if (request.diarize) {
+            runCatching { decode(DeepgramUtterancesDto.serializer(), body).results?.utterances.orEmpty() }
+                .getOrDefault(emptyList())
+                .map { TranscriptSegment(it.start, it.end, it.speaker?.toString(), it.transcript) }
+                .let { TranscriptSegments.merge(it) }
+        } else {
+            emptyList()
+        }
+        return TranscriptionResult(text.trim(), segments)
     }
 
     /**
@@ -803,6 +864,7 @@ class OpenAiCompatibleClient(
             speechModels = request.model.takeIf { it.isNotBlank() }?.let { listOf(it) },
             languageCode = lang,
             languageDetection = if (lang == null) true else null,
+            speakerLabels = if (request.diarize) true else null,
         )
         val createRequest = Request.Builder()
             .url(base + "v2/transcript")
@@ -823,12 +885,18 @@ class OpenAiCompatibleClient(
                 .header("authorization", authHeader)
                 .get()
                 .build()
-            val dto = decode(
-                AssemblyTranscriptDto.serializer(),
-                executeForBody(pollRequest, maxRetries = 2, onRetry = onRetry),
-            )
+            val pollBody = executeForBody(pollRequest, maxRetries = 2, onRetry = onRetry)
+            val dto = decode(AssemblyTranscriptDto.serializer(), pollBody)
             when (dto.status) {
-                "completed" -> return TranscriptionResult(dto.text.orEmpty().trim())
+                "completed" -> return TranscriptionResult(
+                    text = dto.text.orEmpty().trim(),
+                    segments = if (request.diarize) {
+                        runCatching { assemblySegments(decode(AssemblyUtterancesDto.serializer(), pollBody).utterances.orEmpty()) }
+                            .getOrDefault(emptyList())
+                    } else {
+                        emptyList()
+                    },
+                )
                 "error" -> throw DictateApiException.fromHttp(
                     status = 502,
                     message = dto.error ?: "AssemblyAI transcription failed",
@@ -846,6 +914,29 @@ class OpenAiCompatibleClient(
             }
         }
     }
+
+    /**
+     * AssemblyAI's `utterances` (one per speaker turn, times in milliseconds) as paragraphs.
+     *
+     * A turn is taken through its own words when it has them, so a long monologue still gets a fresh
+     * timestamp every minute or so ([TranscriptSegments.fromTokens]); the words joined by spaces are
+     * the turn's text, which is how AssemblyAI builds it too. A turn without words is kept whole.
+     */
+    private fun assemblySegments(utterances: List<AssemblyUtteranceDto>): List<TranscriptSegment> =
+        utterances.flatMap { turn ->
+            if (turn.words.isEmpty()) {
+                listOf(TranscriptSegment(turn.start / 1000.0, turn.end / 1000.0, turn.speaker, turn.text.trim()))
+                    .filter { it.text.isNotEmpty() }
+            } else {
+                TranscriptSegments.fromTokens(
+                    turn.words.flatMapIndexed { i, word ->
+                        val token = TranscriptSegments.Token(word.text, word.start / 1000.0, word.end / 1000.0, turn.speaker)
+                        if (i == 0) listOf(token)
+                        else listOf(TranscriptSegments.Token(" ", null, null, turn.speaker, isSpacing = true), token)
+                    },
+                )
+            }
+        }
 
     /**
      * AssemblyAI Sync API: a single multipart POST whose answer is the transcript. The raw key goes in
@@ -1884,6 +1975,35 @@ class OpenAiCompatibleClient(
     @Serializable
     private data class TranscriptionResponseDto(val text: String = "")
 
+    /**
+     * Mistral's answer with segment timestamps. Its own class rather than a field on
+     * [TranscriptionResponseDto], which every OpenAI-shaped server shares: one of them sending a
+     * `segments` list of some other shape must never be able to break the plain text.
+     */
+    @Serializable
+    private data class MistralSegmentsDto(val segments: List<TimedSegmentDto> = emptyList())
+
+    @Serializable
+    private data class TimedSegmentDto(
+        val text: String = "",
+        val start: Double? = null,
+        val end: Double? = null,
+        @SerialName("speaker_id") val speakerId: String? = null,
+    )
+
+    @Serializable
+    private data class ElevenLabsWordsDto(val words: List<ElevenLabsWordDto> = emptyList())
+
+    @Serializable
+    private data class ElevenLabsWordDto(
+        val text: String = "",
+        /** `word`, `spacing` or `audio_event`. */
+        val type: String = "word",
+        val start: Double? = null,
+        val end: Double? = null,
+        @SerialName("speaker_id") val speakerId: String? = null,
+    )
+
     // --- Deepgram / AssemblyAI DTOs (issue #143) ---
 
     @Serializable
@@ -1891,6 +2011,21 @@ class OpenAiCompatibleClient(
 
     @Serializable
     private data class DeepgramResultsDto(val channels: List<DeepgramChannelDto> = emptyList())
+
+    /** The `utterances` Deepgram adds with `utterances=true`, read apart from the transcript itself. */
+    @Serializable
+    private data class DeepgramUtterancesDto(val results: DeepgramUtteranceListDto? = null)
+
+    @Serializable
+    private data class DeepgramUtteranceListDto(val utterances: List<DeepgramUtteranceDto> = emptyList())
+
+    @Serializable
+    private data class DeepgramUtteranceDto(
+        val start: Double = 0.0,
+        val end: Double = 0.0,
+        val transcript: String = "",
+        val speaker: Int? = null,
+    )
 
     @Serializable
     private data class DeepgramChannelDto(val alternatives: List<DeepgramAlternativeDto> = emptyList())
@@ -1918,6 +2053,7 @@ class OpenAiCompatibleClient(
         @SerialName("speech_models") val speechModels: List<String>? = null,
         @SerialName("language_code") val languageCode: String? = null,
         @SerialName("language_detection") val languageDetection: Boolean? = null,
+        @SerialName("speaker_labels") val speakerLabels: Boolean? = null,
     )
 
     @Serializable
@@ -1926,6 +2062,26 @@ class OpenAiCompatibleClient(
         val status: String = "",
         val text: String? = null,
         val error: String? = null,
+    )
+
+    /** One entry per speaker turn, only with `speaker_labels`; times in milliseconds. */
+    @Serializable
+    private data class AssemblyUtterancesDto(val utterances: List<AssemblyUtteranceDto>? = null)
+
+    @Serializable
+    private data class AssemblyUtteranceDto(
+        val speaker: String? = null,
+        val text: String = "",
+        val start: Long = 0,
+        val end: Long = 0,
+        val words: List<AssemblyWordDto> = emptyList(),
+    )
+
+    @Serializable
+    private data class AssemblyWordDto(
+        val text: String = "",
+        val start: Long = 0,
+        val end: Long = 0,
     )
 
     @Serializable
