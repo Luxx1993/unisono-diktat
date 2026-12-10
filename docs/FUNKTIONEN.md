@@ -143,7 +143,7 @@ Zwei getrennte Dinge (im Entwurf in einem Tab „Wörterbuch“):
 2. **Ersetzungen / Mappings** (`DictateMappingsScreen.kt`, `DictateMappings.kt`): Suchen-und-Ersetzen auf dem fertigen Text, exakt und lokal. Pro Regel: Groß-/Kleinschreibung beachten, nur ganze Wörter.
 
 Status: **vorhanden**. Das persönliche Wörterbuch der Tastatur ist **entfernt** (auch der Import eigener Wörter dorthin).
-Tab „Wörterbuch“ (`app/main/DictionaryTab.kt`): Feld zum Suchen und Hinzufügen, Wörter als Chips (Tippen = entfernen), Ersetzungen als Liste, Tippen öffnet den Ersetzungen-Bildschirm. Import/Export und Token-Anzeige bleiben unter Alle Einstellungen › Diktat.
+Tab „Wörterbuch“ (`app/main/DictionaryTab.kt`): Feld zum Suchen und Hinzufügen (mehrere auf einmal, getrennt durch Komma, Semikolon oder Zeilenumbruch; schon vorhandene werden übersprungen und gezählt), Wörter als Chips (Tippen = entfernen), Ersetzungen als Liste, Tippen öffnet den Ersetzungen-Bildschirm. Import/Export und Token-Anzeige bleiben unter Alle Einstellungen › Diktat.
 
 **Eigene Wörter als Keyterms** (Dezember 2026): Die Eigenen Wörter sind die globale Begriffsliste. Sie gehen bei Diktat und Datei
 an jeden Anbieter mit eigenem Begriffsfeld (`provider/Keyterms.kt`, Grenzen laut API-Doku vom 10.12.2026): ElevenLabs `keyterms`

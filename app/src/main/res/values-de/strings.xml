@@ -834,8 +834,10 @@
     <string name="main__dictionary_subtitle">Namen und Fachbegriffe, die immer richtig geschrieben werden sollen.</string>
     <string name="main__dictionary_search">Begriff suchen oder hinzufügen</string>
     <string name="main__dictionary_add">„{word}“ hinzufügen</string>
+    <string name="main__dictionary_add_many">{count} Wörter hinzufügen</string>
+    <string name="main__dictionary_add_known">{count} schon im Wörterbuch</string>
     <string name="main__dictionary_words">Eigene Wörter</string>
-    <string name="main__dictionary_words_empty">Noch keine Wörter. Tippe oben eines ein, um es hinzuzufügen.</string>
+    <string name="main__dictionary_words_empty">Noch keine Wörter. Tippe oben eines ein oder füge mehrere mit Komma getrennt ein.</string>
     <string name="main__dictionary_no_match">Kein Wort passt.</string>
     <string name="main__dictionary_remove">„{word}“ entfernen?</string>
     <string name="main__dictionary_mappings">Ersetzungen</string>
