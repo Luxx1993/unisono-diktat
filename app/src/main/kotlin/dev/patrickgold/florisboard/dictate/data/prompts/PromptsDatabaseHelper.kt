@@ -45,7 +45,7 @@ class PromptsDatabaseHelper private constructor(
                 "REQUIRES_SELECTION BOOLEAN, AUTO_APPLY BOOLEAN DEFAULT 0, REASONING_EFFORT TEXT, " +
                 "REASONING_EFFORT_CUSTOM TEXT, TRIGGER_WORD TEXT, LIBRARY_ID TEXT)"
         )
-        // Seed the five styles of Entwurf 3 for fresh installs (existing ones get them once through
+        // Seed the built-in styles for fresh installs (existing ones get them once through
         // [addMissingStyles]), resolved from string resources so they are localized. Aufräumen is the
         // active one: it runs after every dictation.
         styleSeeds().forEachIndexed { index, seed ->
@@ -87,6 +87,25 @@ class PromptsDatabaseHelper private constructor(
                 db.execSQL("UPDATE PROMPTS SET PROMPT = ? WHERE PROMPT = ?", arrayOf(updated, old))
             }
         }
+        if (oldVersion < 8) {
+            // The Besprechungsvermerk (December 2026): minutes of a recorded meeting with a dated header,
+            // decisions, action items and open questions. Added once, behind everything else, unless a
+            // prompt of that name is already there. A user who deletes it later does not get it back:
+            // this runs on the upgrade alone, not on every start.
+            addStyleIfMissing(db, MINUTES_SEED)
+        }
+    }
+
+    private fun addStyleIfMissing(db: SQLiteDatabase, seed: Seed) {
+        val name = context.getString(seed.nameRes).trim()
+        val exists = db.rawQuery(
+            "SELECT COUNT(*) FROM PROMPTS WHERE LOWER(TRIM(NAME)) = ?",
+            arrayOf(name.lowercase()),
+        ).use { it.moveToFirst() && it.getInt(0) > 0 }
+        if (exists) return
+        val nextPos = db.rawQuery("SELECT COALESCE(MAX(POS), -1) + 1 FROM PROMPTS", null)
+            .use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        db.insert("PROMPTS", null, seed.toContentValues(nextPos, autoApply = false))
     }
 
     fun add(model: PromptModel): Int {
@@ -218,7 +237,7 @@ class PromptsDatabaseHelper private constructor(
     }
 
     /**
-     * Adds those of the five styles that are not there yet (by name), behind the user's own prompts, for an
+     * Adds those of the built-in styles that are not there yet (by name), behind the user's own prompts, for an
      * install that predates them. Nothing the user has is changed: Aufräumen only becomes the active style
      * when no prompt runs automatically yet. Returns the id of Aufräumen when it was made active, else null.
      */
@@ -248,7 +267,7 @@ class PromptsDatabaseHelper private constructor(
         const val DATABASE_NAME = "prompts.db"
         // Bump this with EVERY new column, or onUpgrade never runs and the very next write dies with
         // "no such column" on an existing user's database (that is exactly what v5 shipped broken as).
-        const val DATABASE_VERSION = 7
+        const val DATABASE_VERSION = 8
 
         /** The seeded "Clean up" texts up to version 6 (German, English), replaced by [onUpgrade] to 7. */
         private val CLEANUP_PROMPTS_V6 = listOf(
@@ -273,13 +292,17 @@ class PromptsDatabaseHelper private constructor(
         // The five styles of Entwurf 3 (docs/FUNKTIONEN.md §8), worded after Dictate Keyboard's own
         // prompts: Aufräumen from "Remove Filler Words" and "Fix Grammar", Wörtlich from "Fix Grammar",
         // E-Mail from "Turn Into Email", Chat from "Make Friendly" and "Make Shorter", Aktenvermerk from
-        // "Make Formal" and "To Bullet Points". Resolved lazily so they pick up the device locale.
+        // "Make Formal" and "To Bullet Points". The Besprechungsvermerk came later (December 2026), for
+        // transcribed meetings. Resolved lazily so they pick up the device locale.
+        private val MINUTES_SEED = Seed(R.string.dictate__style_minutes_name, R.string.dictate__style_minutes_prompt)
+
         private fun styleSeeds() = listOf(
             Seed(R.string.dictate__style_cleanup_name, R.string.dictate__style_cleanup_prompt),
             Seed(R.string.dictate__style_verbatim_name, R.string.dictate__style_verbatim_prompt),
             Seed(R.string.dictate__style_email_name, R.string.dictate__style_email_prompt),
             Seed(R.string.dictate__style_chat_name, R.string.dictate__style_chat_prompt),
             Seed(R.string.dictate__style_memo_name, R.string.dictate__style_memo_prompt),
+            MINUTES_SEED,
         )
     }
 }

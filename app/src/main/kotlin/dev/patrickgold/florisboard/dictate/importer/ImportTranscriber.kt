@@ -20,13 +20,24 @@ import dev.patrickgold.florisboard.dictate.audio.AudioDecode
 import dev.patrickgold.florisboard.dictate.audio.AudioWav
 import dev.patrickgold.florisboard.dictate.audio.AudioSpeedUp
 import dev.patrickgold.florisboard.dictate.audio.SpeechGate
+import dev.patrickgold.florisboard.dictate.data.prompts.CustomWordList
+import dev.patrickgold.florisboard.dictate.data.prompts.DictatePromptDefaults
 import dev.patrickgold.florisboard.dictate.dictateProxyConfig
+import dev.patrickgold.florisboard.dictate.provider.DictateApiException
+import dev.patrickgold.florisboard.dictate.provider.KeytermSupport
+import dev.patrickgold.florisboard.dictate.provider.Keyterms
 import dev.patrickgold.florisboard.dictate.provider.LocalTranscriptionProvider
 import dev.patrickgold.florisboard.dictate.provider.OpenAiCompatibleClient
 import dev.patrickgold.florisboard.dictate.provider.ProviderAccount
 import dev.patrickgold.florisboard.dictate.provider.ProviderRegistry
 import dev.patrickgold.florisboard.dictate.provider.TranscriptionApi
+import dev.patrickgold.florisboard.dictate.provider.TranscriptSegment
+import dev.patrickgold.florisboard.dictate.provider.TranscriptSegments
 import dev.patrickgold.florisboard.dictate.provider.TranscriptionRequest
+import dev.patrickgold.florisboard.dictate.provider.TranscriptionResult
+import dev.patrickgold.florisboard.dictate.provider.fileTranscriptionModel
+import dev.patrickgold.florisboard.dictate.provider.keytermSupport
+import dev.patrickgold.florisboard.dictate.provider.supportsSpeakerSegments
 import dev.patrickgold.florisboard.dictate.transcriptTighteningSymbols
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -79,6 +90,23 @@ object ImportTranscriber {
     class NoSpeechException : Exception()
 
     /**
+     * What an import produced.
+     *
+     * [segments] are the timed paragraphs with speakers numbered `1`, `2`, … across the whole file;
+     * empty when the provider has none to give, and then [text] is the transcript. [speakersSupported]
+     * says whether the provider could have given them at all, which is what decides whether the screen
+     * explains their absence.
+     */
+    data class ImportResult(
+        val text: String,
+        val segments: List<TranscriptSegment>,
+        val speakersSupported: Boolean,
+    )
+
+    /** One piece of a file and where it starts in it, in seconds. */
+    private data class Piece(val file: File, val offsetSeconds: Double)
+
+    /**
      * Throws away everything an import left in the cache.
      *
      * Called when the screen is finished with, because the copy is only ever for this screen —
@@ -99,18 +127,34 @@ object ImportTranscriber {
      * this function owns — preparing, uploading, waiting for the answer; the copy before it and the
      * history entry after it belong to the caller. Cancellation is cooperative: the coroutine is
      * checked between pieces, so stopping a ten-part job never costs more than the part in flight.
+     *
+     * [extraTerms] are this recording's own keyterms, sent after the Wörterbuch's — see [keytermsFor].
      */
     suspend fun transcribe(
         context: Context,
         prefs: FlorisPreferenceModel,
         audio: File,
         onProgress: (ImportProgress) -> Unit = {},
-    ): String = withContext(Dispatchers.IO) {
+        extraTerms: List<String> = emptyList(),
+    ): ImportResult = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         val account = accountFor(prefs)
         val preset = presetFor(account)
         val onDevice = preset.transcriptionApi == TranscriptionApi.LOCAL_ONDEVICE
-        val model = account.transcriptionModel.ifBlank { preset.defaultTranscriptionModel ?: "" }
+        val model = modelFor(account, preset)
+        // Speakers and timestamps are asked for wherever the provider has them: a shared file is a
+        // voice message or a meeting, and for a meeting "who said what, when" is the transcript.
+        val speakersSupported = !onDevice &&
+            supportsSpeakerSegments(preset.transcriptionApi, baseUrlFor(account, preset), model)
+        val terms = keytermsFor(prefs, extraTerms)
+        // Where the provider has no field for them, the same glossary the keyboard sends as its prompt.
+        val termPrompt = if (keytermSupport(preset.transcriptionApi, baseUrlFor(account, preset), model) ==
+            KeytermSupport.PROMPT
+        ) {
+            DictatePromptDefaults.appendCustomWords(null, terms.joinToString(", "))
+        } else {
+            null
+        }
 
         // Only announced when it is really about to happen: a short voice note has nothing to unpack,
         // and naming a step that takes no time is how "Preparing…" got its reputation.
@@ -119,6 +163,9 @@ object ImportTranscriber {
         }
         val pieces = split(appContext, audio, account.providerId, onDevice)
         val parts = ArrayList<String>(pieces.size)
+        val pieceSegments = ArrayList<List<TranscriptSegment>>(pieces.size)
+        var anySegments = false
+        var nextSpeaker = 1
         try {
             for ((index, piece) in pieces.withIndex()) {
                 val part = index + 1
@@ -149,15 +196,29 @@ object ImportTranscriber {
                         partCount = partCount,
                     )
                 )
-                val text = transcribeOne(
-                    appContext, prefs, account, preset, model, piece, onDevice, onUpload,
+                val result = transcribeOne(
+                    appContext, prefs, account, preset, model, piece.file, onDevice, onUpload, speakersSupported,
+                    terms, termPrompt,
                 )
-                if (text.isNotBlank()) parts.add(text)
+                val text = result.text.trim()
+                if (text.isBlank()) continue
+                parts.add(text)
+                // Onto the file's clock, and numbered on from the speakers the earlier pieces found.
+                val (numbered, next) = TranscriptSegments.numberSpeakers(
+                    TranscriptSegments.shift(result.segments, piece.offsetSeconds),
+                    first = nextSpeaker,
+                )
+                nextSpeaker = next
+                if (numbered.isNotEmpty()) anySegments = true
+                // A piece that came back without segments (its retry dropped them) still has to be in
+                // the paragraphs, or the view would quietly leave its words out: one paragraph, no
+                // speaker, at the moment the piece starts.
+                pieceSegments.add(numbered.ifEmpty { listOf(TranscriptSegment(piece.offsetSeconds, piece.offsetSeconds, null, text)) })
             }
         } finally {
             // Only the pieces we made ourselves; the original belongs to the caller, which still needs
             // it for playback and for the history entry.
-            for (piece in pieces) if (piece != audio) piece.delete()
+            for (piece in pieces) if (piece.file != audio) piece.file.delete()
         }
         // A cut runs through the middle of a sentence, so the next chunk can perfectly well open with the
         // mark that closes the previous one (issue #356).
@@ -167,7 +228,11 @@ object ImportTranscriber {
             .toString()
             .trim()
         if (joined.isEmpty()) throw NoSpeechException()
-        joined
+        ImportResult(
+            text = joined,
+            segments = if (anySegments) pieceSegments.flatten() else emptyList(),
+            speakersSupported = speakersSupported,
+        )
     }
 
     /**
@@ -195,7 +260,7 @@ object ImportTranscriber {
         audio: File,
         providerId: String,
         onDevice: Boolean,
-    ): List<File> {
+    ): List<Piece> {
         val limit = ProviderRegistry.maxUploadBytes(providerId)
         // 0 means "unknown", never "unlimited" — the one trap in this function. An unknown limit is
         // left to the provider to enforce; the error surfaces it.
@@ -203,15 +268,15 @@ object ImportTranscriber {
         val isVideo = ImportStages.looksLikeVideo(audio.name)
         // On-device has no upload at all, so nothing has to be cut for size — but a decode is still
         // what the engine wants, and a video still has to be unpacked.
-        if (!overLimit && !isVideo) return listOf(audio)
-        if (onDevice && !isVideo) return listOf(audio)
+        if (!overLimit && !isVideo) return listOf(Piece(audio, 0.0))
+        if (onDevice && !isVideo) return listOf(Piece(audio, 0.0))
 
         val analysis = SpeechGate.analyze(appContext, audio)
         if (analysis == null) {
             // The VAD could not run (no model, or the decode failed). Nothing is guessed here: a file
             // that is merely large is handed over as it is and the provider decides.
             Log.i(LOG_TAG, "import split: no analysis, passing through (overLimit=$overLimit)")
-            return listOf(audio)
+            return listOf(Piece(audio, 0.0))
         }
         if (!analysis.hasSpeech) return emptyList()
 
@@ -224,13 +289,17 @@ object ImportTranscriber {
         if (ranges.isEmpty()) return emptyList()
 
         val dir = File(appContext.cacheDir, PARTS_DIR).apply { deleteRecursively(); mkdirs() }
-        val out = ArrayList<File>(ranges.size)
+        val out = ArrayList<Piece>(ranges.size)
         for ((i, range) in ranges.withIndex()) {
             val file = File(dir, "part_${i + 1}.wav")
-            if (writeSlice(analysis.samples, analysis.sampleRate, range, file)) out.add(file)
+            // Each slice is one unbroken stretch of the decoded track, so its own clock is the file's
+            // clock moved by where it starts — which is what puts a timestamp in piece three right.
+            if (writeSlice(analysis.samples, analysis.sampleRate, range, file)) {
+                out.add(Piece(file, range.first.toDouble() / analysis.sampleRate))
+            }
         }
         Log.i(LOG_TAG, "import split: ${out.size} piece(s) from ${audio.length()} bytes, limit=$limit")
-        return out.ifEmpty { listOf(audio) }
+        return out.ifEmpty { listOf(Piece(audio, 0.0)) }
     }
 
     /** Writes one sample range as 16 kHz mono PCM16 WAV. */
@@ -246,7 +315,10 @@ object ImportTranscriber {
         audio: File,
         onDevice: Boolean,
         onUpload: ((sent: Long, total: Long) -> Unit)?,
-    ): String {
+        diarize: Boolean,
+        keyterms: List<String>,
+        termPrompt: String?,
+    ): TranscriptionResult {
         // Time compression (issue #272), on the user's own setting and nothing else. It belongs here for
         // the same reason it belongs in the keyboard — every provider bills by duration — except that an
         // import is where the minutes actually add up: a dictation is a sentence, a shared recording is
@@ -275,9 +347,16 @@ object ImportTranscriber {
             AudioConvert.toAccepted(appContext.cacheDir, source, preset.acceptedAudioContainers)
         }
         try {
-            return transcribeFile(
-                appContext, prefs, account, preset, model, converted ?: source, onDevice, onUpload,
+            val result = transcribeFile(
+                appContext, prefs, account, preset, model, converted ?: source, onDevice, onUpload, diarize,
+                keyterms, termPrompt,
             )
+            // The provider timed the faster copy; its seconds are worth `rate` of the original's.
+            return if (spedUp != null) {
+                result.copy(segments = TranscriptSegments.shift(result.segments, 0.0, rate = speedPercent / 100.0))
+            } else {
+                result
+            }
         } finally {
             converted?.let { runCatching { it.delete() } }
             // Never the original: it is the caller's, and the history entry is made from it.
@@ -294,7 +373,10 @@ object ImportTranscriber {
         audio: File,
         onDevice: Boolean,
         onUpload: ((sent: Long, total: Long) -> Unit)?,
-    ): String {
+        diarize: Boolean,
+        keyterms: List<String>,
+        termPrompt: String?,
+    ): TranscriptionResult {
         val request = TranscriptionRequest(
             audioFile = audio,
             model = model,
@@ -306,6 +388,11 @@ object ImportTranscriber {
                 activeCode = prefs.dictate.activeInputLanguage.get(),
                 selectionRaw = prefs.dictate.inputLanguages.get(),
             ),
+            diarize = diarize,
+            // The client sends these in the provider's own field and, should the provider refuse the
+            // list, asks once more without it.
+            keyterms = if (onDevice) emptyList() else keyterms,
+            prompt = termPrompt,
         )
         return if (onDevice) {
             LocalTranscriptionProvider(
@@ -318,14 +405,12 @@ object ImportTranscriber {
                     prefs.dictate.requestTimeout.get().toLong(),
                 ) * 1000L,
                 tighteningSymbols = appContext.transcriptTighteningSymbols(),
-            ).transcribe(request).text.trim()
+            ).transcribe(request)
         } else {
-            OpenAiCompatibleClient.from(
+            val client = OpenAiCompatibleClient.from(
                 preset,
                 account.apiKey,
-                baseUrlOverride = if (account.isCustom || preset.allowsCustomBaseUrl) {
-                    account.customBaseUrl.takeIf { it.isNotBlank() }
-                } else null,
+                baseUrlOverride = baseUrlOverrideFor(account, preset),
                 proxy = prefs.dictate.dictateProxyConfig(),
                 trustUserCerts = account.trustUserCerts,
                 // The user's own limit applies here too, but only upwards: someone who raised it for a
@@ -339,9 +424,58 @@ object ImportTranscriber {
                     IMPORT_CALL_TIMEOUT_SECONDS,
                     prefs.dictate.requestTimeout.get().toLong(),
                 ),
-            ).transcribe(request).text.trim()
+            )
+            try {
+                client.transcribe(request)
+            } catch (e: DictateApiException) {
+                // Speakers are an extra, never the price of the transcript: should a provider refuse
+                // the diarization fields themselves (a renamed field, a model without it), the same
+                // piece is asked for once more as plain text.
+                if (!diarize || e.httpStatus !in REFUSED_REQUEST_STATUSES) throw e
+                Log.i(LOG_TAG, "import: diarization refused (${e.httpStatus}), retrying without")
+                client.transcribe(request.copy(diarize = false))
+            }
         }
     }
+
+    /** HTTP answers that mean "this request is malformed", the ones a request without extras can fix. */
+    private val REFUSED_REQUEST_STATUSES = setOf(400, 422)
+
+    /** The base URL this account's requests go to, when it is not the preset's own. */
+    private fun baseUrlOverrideFor(
+        account: ProviderAccount,
+        preset: dev.patrickgold.florisboard.dictate.provider.ProviderPreset,
+    ): String? = if (account.isCustom || preset.allowsCustomBaseUrl) {
+        account.customBaseUrl.takeIf { it.isNotBlank() }
+    } else null
+
+    private fun baseUrlFor(
+        account: ProviderAccount,
+        preset: dev.patrickgold.florisboard.dictate.provider.ProviderPreset,
+    ): String = baseUrlOverrideFor(account, preset) ?: preset.baseUrl
+
+    /**
+     * The keyterms a file goes out with: the Wörterbuch, then the recording's own, each once. The
+     * Wörterbuch is the global list the keyboard sends too; [extra] is what the screen adds for one file.
+     */
+    fun keytermsFor(prefs: FlorisPreferenceModel, extra: List<String>): List<String> =
+        Keyterms.clean(CustomWordList.parse(prefs.dictate.customWords.get()) + extra)
+
+    /** How the configured provider takes keyterms, for the screen's note under the list. */
+    fun keytermSupportFor(prefs: FlorisPreferenceModel): KeytermSupport {
+        val account = accountFor(prefs)
+        val preset = presetFor(account)
+        return keytermSupport(preset.transcriptionApi, baseUrlFor(account, preset), modelFor(account, preset))
+    }
+
+    /** The configured transcription model, as a file sends it ([fileTranscriptionModel]). */
+    fun modelFor(
+        account: ProviderAccount,
+        preset: dev.patrickgold.florisboard.dictate.provider.ProviderPreset,
+    ): String = fileTranscriptionModel(
+        preset.transcriptionApi,
+        account.transcriptionModel.ifBlank { preset.defaultTranscriptionModel ?: "" },
+    )
 
     /** The provider this import uses: the one configured for transcription, like every other path. */
     fun accountFor(prefs: FlorisPreferenceModel): ProviderAccount =

@@ -111,8 +111,83 @@ data class TranscriptionRequest(
      * model thinking, not the upload — so the wrapping in [ProgressRequestBody] never happens there.
      */
     val onUpload: ((sent: Long, total: Long) -> Unit)? = null,
+    /**
+     * Ask for speakers and timestamps as well as the text, where the provider has them.
+     *
+     * Only the file-import screen sets it, for the same reason as [onUpload]: a recording of a
+     * meeting is where "who said what, when" is the point, while a dictation has one speaker and goes
+     * into a text field that has no use for either. Providers without diarization ignore it — see
+     * [supportsSpeakerSegments] for which ones answer it.
+     */
+    val diarize: Boolean = false,
+    /**
+     * Names and terms the recording is likely to contain, spelled the way they should come out.
+     *
+     * Sent in the provider's own keyterm field where it has one ([keytermSupport] says which), within
+     * that provider's documented limits — see [Keyterms]. Providers without such a field get the same
+     * words through [prompt], which the caller fills; this list is the exact form of them. A provider
+     * that refuses the list (HTTP 400/422) is asked once more without it, so a term can never cost the
+     * transcript.
+     */
+    val keyterms: List<String> = emptyList(),
 )
+
+/** How a provider takes the keyterm list: its own field, inside the free-text prompt, or not at all. */
+enum class KeytermSupport { NATIVE, PROMPT, NONE }
+
+/**
+ * How a transcription over [api] with [model] at [baseUrl] uses [TranscriptionRequest.keyterms].
+ *
+ * Read against each provider's docs on 2026-12-10: ElevenLabs `keyterms` (Scribe v2 and later),
+ * AssemblyAI `keyterms_prompt` (async and Sync), Deepgram `keyterm` (Nova-3, Flux) and `keywords`
+ * (older models), Mistral `context_bias`, Gladia `custom_vocabulary`, Soniox `context.terms`, Azure
+ * `phraseList`, xAI `keyterm` and Gemini's transcribe models `customVocabulary`. OpenAI-style servers
+ * read a `prompt`; the on-device engine takes nothing.
+ */
+fun keytermSupport(api: TranscriptionApi, baseUrl: String, model: String): KeytermSupport = when (api) {
+    TranscriptionApi.ELEVENLABS_MULTIPART ->
+        if (model.lowercase().startsWith("scribe_v1")) KeytermSupport.NONE else KeytermSupport.NATIVE
+    TranscriptionApi.ASSEMBLYAI_ASYNC, TranscriptionApi.DEEPGRAM, TranscriptionApi.GLADIA_ASYNC,
+    TranscriptionApi.SONIOX_ASYNC, TranscriptionApi.AZURE_FAST_TRANSCRIPTION, TranscriptionApi.XAI_STT,
+    -> KeytermSupport.NATIVE
+    TranscriptionApi.OPENAI_MULTIPART ->
+        if (isMistralVoxtral(baseUrl, model)) KeytermSupport.NATIVE else KeytermSupport.PROMPT
+    TranscriptionApi.GEMINI_GENERATE_CONTENT ->
+        if (ProviderRegistry.isGeminiTranscribeModel(model)) KeytermSupport.NATIVE else KeytermSupport.PROMPT
+    TranscriptionApi.OPENROUTER_MULTIPART -> KeytermSupport.PROMPT
+    TranscriptionApi.LOCAL_ONDEVICE -> KeytermSupport.NONE
+}
 
 data class TranscriptionResult(
     val text: String,
+    /**
+     * The transcript as timed paragraphs with speaker ids, when [TranscriptionRequest.diarize] asked
+     * for them and the provider sent them; empty otherwise, and then [text] is all there is.
+     */
+    val segments: List<TranscriptSegment> = emptyList(),
 )
+
+/**
+ * Whether a transcription over [api] with [model] at [baseUrl] can come back with speakers and
+ * timestamps when asked ([TranscriptionRequest.diarize]).
+ *
+ * Only the providers whose answer has been read against their own docs (December 2026):
+ * ElevenLabs (words with `speaker_id`), AssemblyAI's async API (`utterances`), Mistral's own Voxtral
+ * endpoint (`segments` with `speaker_id`) and Deepgram (`utterances`). AssemblyAI's Sync API has no
+ * diarization; Gladia has it, but its result shape is not verified yet, so it is not claimed.
+ */
+/**
+ * The model a shared file goes out with. The same as dictation, except that AssemblyAI's Sync choice
+ * (`…-sync`) becomes the same model over the async API: the Sync API takes 20 minutes at most and has
+ * no speakers, and a file is where both matter, while the one-request speed it buys matters to a
+ * dictation, not to a recording that takes minutes to transcribe anyway.
+ */
+fun fileTranscriptionModel(api: TranscriptionApi, model: String): String =
+    if (api == TranscriptionApi.ASSEMBLYAI_ASYNC) model.removeSuffix(ProviderRegistry.ASSEMBLYAI_SYNC_SUFFIX) else model
+
+fun supportsSpeakerSegments(api: TranscriptionApi, baseUrl: String, model: String): Boolean = when (api) {
+    TranscriptionApi.ELEVENLABS_MULTIPART, TranscriptionApi.DEEPGRAM -> true
+    TranscriptionApi.ASSEMBLYAI_ASYNC -> !model.endsWith(ProviderRegistry.ASSEMBLYAI_SYNC_SUFFIX)
+    TranscriptionApi.OPENAI_MULTIPART -> isMistralVoxtral(baseUrl, model)
+    else -> false
+}

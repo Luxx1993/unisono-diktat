@@ -47,6 +47,7 @@ import dev.patrickgold.florisboard.dictate.audio.Pcm16Resampler
 import dev.patrickgold.florisboard.dictate.audio.RecordingController
 import dev.patrickgold.florisboard.dictate.audio.SpeechGate
 import dev.patrickgold.florisboard.dictate.data.prompts.CommandTrigger
+import dev.patrickgold.florisboard.dictate.data.prompts.CustomWordList
 import dev.patrickgold.florisboard.dictate.data.prompts.DictatePromptDefaults
 import dev.patrickgold.florisboard.dictate.data.prompts.PromptModel
 import dev.patrickgold.florisboard.dictate.data.prompts.PromptsDatabaseHelper
@@ -68,6 +69,8 @@ import dev.patrickgold.florisboard.dictate.provider.RealtimeApi
 import dev.patrickgold.florisboard.dictate.provider.RealtimeCallbacks
 import dev.patrickgold.florisboard.dictate.provider.RealtimeClient
 import dev.patrickgold.florisboard.dictate.provider.RealtimeSession
+import dev.patrickgold.florisboard.dictate.provider.RecordedAt
+import dev.patrickgold.florisboard.dictate.provider.RecordingDate
 import dev.patrickgold.florisboard.dictate.provider.AudioContainer
 import dev.patrickgold.florisboard.dictate.provider.ProviderAccount
 import dev.patrickgold.florisboard.dictate.provider.ProviderPreset
@@ -1993,6 +1996,7 @@ object DictateController {
                     // Non-chat: style/punctuation prompt biases recognition (roadmap 2.4 / 4.11).
                     // Chat-audio: the full instruction (language + style + all auto-formatting) in one go.
                     prompt = if (chatAudio) buildChatAudioInstruction(appContext) else transcriptionStylePrompt(),
+                    keyterms = if (chatAudio) emptyList() else dictationKeyterms(),
                 )
                 val providerStartedNanos = SystemClock.elapsedRealtimeNanos()
                 val result = if (preset.transcriptionApi == TranscriptionApi.LOCAL_ONDEVICE) {
@@ -2710,6 +2714,7 @@ object DictateController {
                     // Same as the batch path: the three providers with a list-shaped language field hear
                     // which languages to expect instead of nothing at all (#99).
                     expectedLanguages = expectedLanguages(),
+                    keyterms = dictationKeyterms(),
                 )
             }
         }.getOrElse { realtimeFailed = true; null } ?: return null
@@ -3204,7 +3209,7 @@ object DictateController {
         }
         val request = TranscriptionRequest(
             audioFile = packed ?: toUpload, model = model, language = language, prompt = prompt,
-            expectedLanguages = expectedLanguages(),
+            expectedLanguages = expectedLanguages(), keyterms = dictationKeyterms(),
         )
         return try {
             val result = if (preset.transcriptionApi == TranscriptionApi.LOCAL_ONDEVICE) {
@@ -4194,6 +4199,9 @@ object DictateController {
         val content = buildString {
             append(instruction)
             if (sys.isNotBlank()) append("\n\n").append(sys)
+            // The date, for a style that dates its note or resolves "morgen" (the Besprechungsvermerk); the
+            // note itself tells every other style to leave it out.
+            append("\n\n").append(dictationDateNote())
             // The dictation set off by a line of its own (REWORDING_TEXT_DIVIDER). Run on straight after a
             // German instruction, an English dictation read as part of one German message, and the answer
             // came back translated (live test 2026-12-01) although the rule above says to keep its language.
@@ -4201,6 +4209,13 @@ object DictateController {
         }
         return withoutEchoedDivider(requestRewordRaw(content, reasoning, reasoningCustom))
     }
+
+    /**
+     * When this dictation was made, for the rewording (December 2026). The clock now rather than the moment
+     * the recording started: the rewording follows the stop within seconds, and what a dated note needs is
+     * the day. Only a recording kept after an interruption and sent on a later day is off by that much.
+     */
+    private fun dictationDateNote(): String = RecordingDate.note(RecordedAt.of(java.time.LocalDateTime.now()))
 
     /** A model that repeats the divider line in front of its answer must not put it into the field. Pure. */
     internal fun withoutEchoedDivider(output: String): String {
@@ -4280,6 +4295,14 @@ object DictateController {
         DictatePromptDefaults.appendCustomWords(transcriptionStyleBasePrompt(), prefs.dictate.customWords.get())
 
     /**
+     * The Wörterbuch again, as a list for the providers with a field of their own for it (ElevenLabs,
+     * AssemblyAI, Deepgram, Mistral, Gladia, Soniox, …). The prompt above still carries it for the rest;
+     * the client picks whichever the provider reads.
+     */
+    private fun dictationKeyterms(): List<String> =
+        CustomWordList.parse(prefs.dictate.customWords.get())
+
+    /**
      * The style prompt WITHOUT the appended custom-words glossary — the predefined per-language sentence or
      * the user's custom style prompt. This is the part a Whisper-style model echoes on silence, so the
      * prompt-echo guard (#77) compares against it rather than the full prompt (whose trailing glossary
@@ -4325,6 +4348,8 @@ object DictateController {
                 promptsDb(context).getAll().filter { it.autoApply && it.snippetBody() == null }
             }
             autoApply.forEach { p -> p.prompt?.takeIf { it.isNotBlank() }?.let { parts.add(it) } }
+            // The same date the two-call path hands its prompts (see [requestReword]).
+            if (autoApply.isNotEmpty()) parts.add(dictationDateNote())
         }
         // The same anchor the two-call path gets from REWORDING_BE_PRECISE (issue #268). The prompts
         // folded in above are seeded in the device's locale, so on a Ukrainian phone a "fix my grammar"
