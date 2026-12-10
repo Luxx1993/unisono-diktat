@@ -81,11 +81,13 @@ import dev.patrickgold.florisboard.app.settings.dictate.rememberAudioPlayer
 import dev.patrickgold.florisboard.dictate.DictateLanguages
 import dev.patrickgold.florisboard.dictate.data.history.DictateHistorySource
 import dev.patrickgold.florisboard.dictate.data.history.DictateHistoryStore
+import dev.patrickgold.florisboard.dictate.data.prompts.CustomWordList
 import dev.patrickgold.florisboard.dictate.data.prompts.PromptModel
 import dev.patrickgold.florisboard.dictate.data.prompts.PromptsDatabaseHelper
 import dev.patrickgold.florisboard.dictate.data.prompts.snippetBody
 import dev.patrickgold.florisboard.dictate.dictateProxyConfig
 import dev.patrickgold.florisboard.dictate.provider.DictateRewording
+import dev.patrickgold.florisboard.dictate.provider.Keyterms
 import dev.patrickgold.florisboard.dictate.provider.OpenAiCompatibleClient
 import dev.patrickgold.florisboard.dictate.provider.ProviderRegistry
 import dev.patrickgold.florisboard.dictate.provider.TranscriptFormat
@@ -93,6 +95,7 @@ import dev.patrickgold.florisboard.dictate.provider.TranscriptSegment
 import dev.patrickgold.florisboard.dictate.provider.TranscriptionApi
 import dev.patrickgold.florisboard.dictate.provider.chatModelFor
 import dev.patrickgold.florisboard.dictate.ui.DiktatGlobe
+import dev.patrickgold.jetpref.datastore.model.collectAsState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -135,6 +138,11 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
     var onDeviceProvider by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    /**
+     * Counts the jobs started here. A job cancelled for a newer one still runs its `finally` a moment
+     * later, and must not end the newer one's wait — only the latest job clears [busy].
+     */
+    val jobCount = remember { intArrayOf(0) }
     val prompts = remember { mutableStateOf<List<PromptModel>>(emptyList()) }
 
     val skipped = (uris.size - 1).coerceAtLeast(0)
@@ -161,6 +169,16 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
     var renaming by remember { mutableStateOf<String?>(null) }
     /** The history row this transcript was logged as, so a rename reaches it too. */
     var historyId by remember { mutableStateOf<Long?>(null) }
+
+    /*
+     * Keyterms. The Wörterbuch is the global list, kept in its own tab and sent with every dictation;
+     * [recordingTerms] are this file's own, sent after it. They live as long as the screen: a list made
+     * for one meeting has no business in the next one.
+     */
+    var recordingTerms by remember { mutableStateOf<List<String>>(emptyList()) }
+    var termsOpen by remember { mutableStateOf(false) }
+    val customWords by prefs.dictate.customWords.collectAsState()
+    val globalTermCount = remember(customWords) { Keyterms.clean(CustomWordList.parse(customWords)).size }
     val speakerDefault = stringRes(R.string.dictate__import_speaker_default)
     fun nameOf(key: String): String =
         speakerNames[key]?.takeIf { it.isNotBlank() } ?: speakerDefault.replace("{n}", key)
@@ -229,6 +247,8 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
             return
         }
         busy = true
+        // A rewording this run cancels no longer clears its own line (see [jobCount]).
+        status = ""
         // Retry arrives here too, with the copy long finished, so the line starts at the first step
         // that still has work in it. The transcriber overwrites this on its own within a moment.
         progress = ImportProgress(
@@ -240,17 +260,22 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
                 ImportStage.UPLOAD
             }
         )
+        val mine = ++jobCount[0]
         job = scope.launch {
             try {
-                val imported = ImportTranscriber.transcribe(context, prefs, file) { report(it) }
+                val imported = ImportTranscriber.transcribe(
+                    context, prefs, file, onProgress = { report(it) }, extraTerms = recordingTerms,
+                )
                 progress = ImportProgress(ImportStage.FINISH)
                 original = ""
-                // A new run starts the speakers over: its numbering need not match the last one's.
-                speakerNames = emptyMap()
+                // The names stay. Speakers are numbered in order of appearance, so the same file sent
+                // again — the usual reason for a second run, now with a term added — numbers them the
+                // same way, and renaming everyone a second time was the price of fixing one word. A
+                // number the new run does not have simply goes unused.
                 editAsText = false
                 speakersSupported = imported.speakersSupported
                 val result = if (imported.segments.isNotEmpty()) {
-                    TranscriptFormat.format(imported.segments) { speakerDefault.replace("{n}", it) }.text
+                    TranscriptFormat.format(imported.segments) { nameOf(it) }.text
                 } else {
                     imported.text
                 }
@@ -291,8 +316,10 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
             } catch (e: Exception) {
                 error = e.message ?: context.getString(R.string.dictate__file_read_error)
             } finally {
-                busy = false
-                status = ""
+                if (jobCount[0] == mine) {
+                    busy = false
+                    status = ""
+                }
             }
         }
     }
@@ -376,10 +403,18 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
         error = null
         busy = true
         status = context.getString(R.string.dictate__status_rewording)
+        val mine = ++jobCount[0]
         job = scope.launch {
             try {
                 val before = text
-                val result = rewordWith(context, body, before)
+                // Paragraphs with names in them: the rewording is told so, and told the names, so who
+                // said what comes back under the names the user gave rather than "Speaker 1".
+                val note = if (segments.isNotEmpty()) {
+                    TranscriptFormat.rewordNote(formatted.speakers.map { nameOf(it.speaker) })
+                } else {
+                    null
+                }
+                val result = rewordWith(context, body, before, note)
                 original = before
                 text = result
             } catch (c: CancellationException) {
@@ -387,8 +422,10 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
             } catch (e: Exception) {
                 error = e.message ?: context.getString(R.string.dictate__notice_rewording_failed)
             } finally {
-                busy = false
-                status = ""
+                if (jobCount[0] == mine) {
+                    busy = false
+                    status = ""
+                }
             }
         }
     }
@@ -408,7 +445,15 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
      */
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    val header = @Composable { Header(info, skipped, providerLabel) }
+    val header = @Composable {
+        Header(
+            info = info,
+            skipped = skipped,
+            providerName = providerLabel,
+            termsLine = termsLine(recordingTerms.size, globalTermCount),
+            onTerms = { termsOpen = true },
+        )
+    }
     val playerRow = @Composable { if (audio != null) AudioPlaybackRow(player) }
     val middle = @Composable { modifier: Modifier ->
         Box(modifier) {
@@ -515,6 +560,9 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
     // the middle away from the text it is about to replace.
     val working = @Composable {
         if (busy && text.isNotEmpty()) {
+            // A rewording names itself in [status]; a second transcription (new terms, or the retry
+            // button) leaves it blank and is said in the step line it would have had on an empty screen.
+            val runLine = importStatusLine(progress, fromVideo, providerLabel, onDeviceProvider)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -522,7 +570,7 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
             ) {
                 DiktatGlobe(modifier = Modifier.size(20.dp))
                 Text(
-                    text = status.ifBlank { stringRes(R.string.dictate__status_rewording) },
+                    text = status.ifBlank { runLine },
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
                 )
@@ -569,6 +617,23 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
                 )
             }
         }
+    }
+
+    if (termsOpen) {
+        KeytermsDialog(
+            terms = recordingTerms,
+            globalCount = globalTermCount,
+            support = remember(providerLabel) { ImportTranscriber.keytermSupportFor(prefs) },
+            providerName = providerLabel,
+            canRetranscribe = audio != null,
+            onDismiss = { termsOpen = false },
+            onKeep = { recordingTerms = it; termsOpen = false },
+            onRetranscribe = {
+                recordingTerms = it
+                termsOpen = false
+                run()
+            },
+        )
     }
 
     renaming?.let { key ->
@@ -833,7 +898,13 @@ private fun SearchRow(
 }
 
 @Composable
-private fun Header(info: SharedFileInfo?, skipped: Int, providerName: String) {
+private fun Header(
+    info: SharedFileInfo?,
+    skipped: Int,
+    providerName: String,
+    termsLine: String,
+    onTerms: () -> Unit,
+) {
     val context = LocalContext.current
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
@@ -861,12 +932,30 @@ private fun Header(info: SharedFileInfo?, skipped: Int, providerName: String) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            // The keyterms, as one line with the way into them: how many go out is worth seeing
+            // before the transcript arrives, and changing them is the reason to transcribe again.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = termsLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onTerms) { Text(stringRes(R.string.dictate__import_terms_edit)) }
+            }
         }
     }
 }
 
+/** "Terms: 2 for this file · 14 from the dictionary", or the empty-list wording. */
+@Composable
+private fun termsLine(own: Int, global: Int): String = when {
+    own == 0 && global == 0 -> stringRes(R.string.dictate__import_terms_line_empty)
+    else -> stringRes(R.string.dictate__import_terms_line, "own" to own.toString(), "global" to global.toString())
+}
+
 /** Runs one library prompt over [transcript] using the configured rewording provider. */
-private suspend fun rewordWith(context: Context, promptBody: String, transcript: String): String {
+private suspend fun rewordWith(context: Context, promptBody: String, transcript: String, note: String?): String {
     val prefs by FlorisPreferenceStore
     val accounts = prefs.dictate.providerAccounts.get()
     val account = accounts.getOrEmpty(prefs.dictate.rewordingProviderId.get())
@@ -899,7 +988,7 @@ private suspend fun rewordWith(context: Context, promptBody: String, transcript:
         // the transcript already went through if the user wanted them.
         autoFormatting = false,
         languageName = DictateLanguages.englishNameFor(prefs.dictate.activeInputLanguage.get()),
-        systemPrompt = null,
+        systemPrompt = note,
         autoApplyPrompts = listOf(DictateRewording.Prompt(promptBody)),
         reasoningEffort = preset.reasoningEffortWhenOff(chatModel),
     )

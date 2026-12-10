@@ -120,7 +120,43 @@ data class TranscriptionRequest(
      * [supportsSpeakerSegments] for which ones answer it.
      */
     val diarize: Boolean = false,
+    /**
+     * Names and terms the recording is likely to contain, spelled the way they should come out.
+     *
+     * Sent in the provider's own keyterm field where it has one ([keytermSupport] says which), within
+     * that provider's documented limits — see [Keyterms]. Providers without such a field get the same
+     * words through [prompt], which the caller fills; this list is the exact form of them. A provider
+     * that refuses the list (HTTP 400/422) is asked once more without it, so a term can never cost the
+     * transcript.
+     */
+    val keyterms: List<String> = emptyList(),
 )
+
+/** How a provider takes the keyterm list: its own field, inside the free-text prompt, or not at all. */
+enum class KeytermSupport { NATIVE, PROMPT, NONE }
+
+/**
+ * How a transcription over [api] with [model] at [baseUrl] uses [TranscriptionRequest.keyterms].
+ *
+ * Read against each provider's docs on 2026-12-10: ElevenLabs `keyterms` (Scribe v2 and later),
+ * AssemblyAI `keyterms_prompt` (async and Sync), Deepgram `keyterm` (Nova-3, Flux) and `keywords`
+ * (older models), Mistral `context_bias`, Gladia `custom_vocabulary`, Soniox `context.terms`, Azure
+ * `phraseList`, xAI `keyterm` and Gemini's transcribe models `customVocabulary`. OpenAI-style servers
+ * read a `prompt`; the on-device engine takes nothing.
+ */
+fun keytermSupport(api: TranscriptionApi, baseUrl: String, model: String): KeytermSupport = when (api) {
+    TranscriptionApi.ELEVENLABS_MULTIPART ->
+        if (model.lowercase().startsWith("scribe_v1")) KeytermSupport.NONE else KeytermSupport.NATIVE
+    TranscriptionApi.ASSEMBLYAI_ASYNC, TranscriptionApi.DEEPGRAM, TranscriptionApi.GLADIA_ASYNC,
+    TranscriptionApi.SONIOX_ASYNC, TranscriptionApi.AZURE_FAST_TRANSCRIPTION, TranscriptionApi.XAI_STT,
+    -> KeytermSupport.NATIVE
+    TranscriptionApi.OPENAI_MULTIPART ->
+        if (isMistralVoxtral(baseUrl, model)) KeytermSupport.NATIVE else KeytermSupport.PROMPT
+    TranscriptionApi.GEMINI_GENERATE_CONTENT ->
+        if (ProviderRegistry.isGeminiTranscribeModel(model)) KeytermSupport.NATIVE else KeytermSupport.PROMPT
+    TranscriptionApi.OPENROUTER_MULTIPART -> KeytermSupport.PROMPT
+    TranscriptionApi.LOCAL_ONDEVICE -> KeytermSupport.NONE
+}
 
 data class TranscriptionResult(
     val text: String,

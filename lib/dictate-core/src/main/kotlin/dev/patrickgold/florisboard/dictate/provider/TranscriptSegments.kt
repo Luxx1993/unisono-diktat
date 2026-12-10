@@ -198,6 +198,28 @@ object TranscriptFormat {
         return if (h > 0) "[%d:%02d:%02d]".format(h, m, s) else "[%02d:%02d]".format(m, s)
     }
 
+    /**
+     * What a rewording is told about a transcript in paragraphs, so a summary or a cleanup keeps who said
+     * what under the names the user gave them instead of falling back to "Speaker 1" or to "someone".
+     * [names] are the speakers as shown, in order of appearance; none means timestamps only.
+     *
+     * English like the rest of the rewording rules, and saying outright that it decides nothing about
+     * the language: an English note under a German transcript must not argue for an English answer.
+     */
+    fun rewordNote(names: Collection<String>): String = buildString {
+        append("The text is a transcript in paragraphs. Each paragraph starts with a timestamp in square brackets")
+        if (names.isEmpty()) {
+            append(". Where your output keeps the paragraphs, keep their timestamps at the start.")
+        } else {
+            append(", then the speaker's name and a colon. The speakers are: ")
+            append(names.distinct().joinToString(", ")).append(". ")
+            append("Whenever you say who said something, use these names exactly as written; never replace ")
+            append("them with generic labels such as \"Speaker 1\". Where your output keeps the paragraphs, ")
+            append("keep their timestamps and names at the start.")
+        }
+        append(" This note does not change the language of your output.")
+    }
+
     /** [segments] as text, with [nameOf] turning a speaker key into what is shown for it. */
     fun format(segments: List<TranscriptSegment>, nameOf: (String) -> String): Formatted {
         val text = StringBuilder()

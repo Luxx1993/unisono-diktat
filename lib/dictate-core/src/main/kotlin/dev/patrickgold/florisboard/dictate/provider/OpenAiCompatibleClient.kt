@@ -360,8 +360,24 @@ class OpenAiCompatibleClient(
         // Single-call multimodal (issue #130): route audio through chat/completions with input_audio,
         // overriding the dedicated STT endpoint, so one request transcribes and formats together.
         config.useChatAudio -> transcribeViaChatAudio(request, onRetry)
-        else -> transcribeByApi(request, onRetry)
+        else -> try {
+            transcribeByApi(request, onRetry)
+        } catch (e: DictateApiException) {
+            // Keyterms are a hint, never the price of the transcript: a provider that refuses the list
+            // itself (a term it will not take, a model without the field) is asked once more without it.
+            val sentNatively = request.keyterms.isNotEmpty() &&
+                keytermSupport(config.transcriptionApi, config.normalizedBaseUrl, request.model) == KeytermSupport.NATIVE
+            if (!sentNatively || e.httpStatus !in KEYTERM_REFUSED_STATUSES) throw e
+            transcribeByApi(request.copy(keyterms = emptyList()), onRetry)
+        }
     }
+
+    /**
+     * The explicit keyterms, then the terms a style prompt carries, each once — for the providers that
+     * have always read their vocabulary out of the prompt (Azure, Google's transcribe models, xAI).
+     */
+    private fun biasTerms(request: TranscriptionRequest): List<String>? =
+        Keyterms.clean(request.keyterms + vocabularyFromPrompt(request.prompt).orEmpty()).take(100).ifEmpty { null }
 
     private suspend fun transcribeByApi(
         request: TranscriptionRequest,
@@ -477,6 +493,8 @@ class OpenAiCompatibleClient(
                     addFormDataPart("diarize", "true")
                     addFormDataPart("timestamp_granularities", "segment")
                 }
+                // Mistral's vocabulary field, one repeated part per phrase as in its own form example.
+                if (mistral) Keyterms.forMistral(request.keyterms).forEach { addFormDataPart("context_bias", it) }
             }
             .build()
         return Request.Builder()
@@ -659,8 +677,7 @@ class OpenAiCompatibleClient(
                 model = request.model,
                 fileId = fileId,
                 languageHints = lang?.let { listOf(it) },
-                // The style/punctuation prompt maps onto Soniox's free-text `context` field.
-                context = request.prompt?.takeIf { it.isNotBlank() },
+                context = sonioxContext(request),
             )
             val createRequest = Request.Builder()
                 .url(base + "transcriptions")
@@ -762,6 +779,11 @@ class OpenAiCompatibleClient(
                     addFormDataPart("diarize", "true")
                     addFormDataPart("timestamps_granularity", "word")
                 }
+                // A list field in a form is the field repeated, one term each. Scribe v2 and later only;
+                // see [Keyterms.forElevenLabs] for the limits and the 20-second billing floor.
+                if (keytermSupport(config.transcriptionApi, config.normalizedBaseUrl, request.model) == KeytermSupport.NATIVE) {
+                    Keyterms.forElevenLabs(request.keyterms).forEach { addFormDataPart("keyterms", it) }
+                }
             }
             .build()
         val httpRequest = Request.Builder()
@@ -814,6 +836,13 @@ class OpenAiCompatibleClient(
             // their start and end in seconds (docs read 2026-12-10). `diarize` is the older of the two
             // diarization switches and still served; sending `diarize_model` as well is refused.
             if (request.diarize) append("&diarize=true&utterances=true")
+            // One parameter per term, never a comma list ("treated as a single literal keyterm").
+            // Nova-3 and Flux read `keyterm`; the older models boost single words through `keywords`.
+            if (Keyterms.deepgramTakesKeyterm(request.model)) {
+                Keyterms.forDeepgramKeyterm(request.keyterms).forEach { append("&keyterm=").append(urlEncode(it)) }
+            } else {
+                Keyterms.forDeepgramKeywords(request.keyterms).forEach { append("&keywords=").append(urlEncode(it)) }
+            }
         }
         val audioBody = request.audioBody()
         val httpRequest = Request.Builder()
@@ -865,6 +894,7 @@ class OpenAiCompatibleClient(
             languageCode = lang,
             languageDetection = if (lang == null) true else null,
             speakerLabels = if (request.diarize) true else null,
+            keytermsPrompt = Keyterms.forAssembly(request.keyterms).ifEmpty { null },
         )
         val createRequest = Request.Builder()
             .url(base + "v2/transcript")
@@ -948,16 +978,20 @@ class OpenAiCompatibleClient(
         onRetry: (attempt: Int) -> Unit,
     ): TranscriptionResult {
         val lang = request.language?.takeIf { it.isNotEmpty() && it != "detect" }
+        val terms = Keyterms.forAssemblySync(request.keyterms)
         val multipart = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
             .addFormDataPart("audio", audioUploadNameOf(request.audioFile), request.audioBody())
             .apply {
-                if (lang != null) {
+                if (lang != null || terms.isNotEmpty()) {
+                    val syncConfig = AssemblySyncConfigDto(
+                        languageCodes = lang?.let { listOf(it.substringBefore('-')) },
+                        keytermsPrompt = terms.ifEmpty { null },
+                    )
                     addFormDataPart(
                         "config",
                         null,
-                        json.encodeToString(AssemblySyncConfigDto.serializer(), AssemblySyncConfigDto(listOf(lang.substringBefore('-'))))
-                            .toRequestBody(JSON_MEDIA_TYPE),
+                        json.encodeToString(AssemblySyncConfigDto.serializer(), syncConfig).toRequestBody(JSON_MEDIA_TYPE),
                     )
                 }
             }
@@ -1003,11 +1037,14 @@ class OpenAiCompatibleClient(
             .build()
         val audioUrl = decode(GladiaUploadDto.serializer(), executeForBody(upload, onRetry = onRetry)).audioUrl
 
-        // 2. Create the job.
+        // 2. Create the job. The vocabulary needs both the switch and the list (docs read 2026-12-10).
+        val vocabulary = Keyterms.forGladia(request.keyterms)
         val createDto = GladiaCreateDto(
             audioUrl = audioUrl,
             model = request.model.takeIf { it.isNotBlank() },
             languageConfig = lang?.let { GladiaLanguageConfigDto(listOf(it)) },
+            customVocabulary = if (vocabulary.isNotEmpty()) true else null,
+            customVocabularyConfig = vocabulary.ifEmpty { null }?.let { GladiaVocabularyConfigDto(it) },
         )
         val create = Request.Builder()
             .url(base + "v2/pre-recorded")
@@ -1077,7 +1114,7 @@ class OpenAiCompatibleClient(
                     null
                 },
             ),
-            phraseList = vocabularyFromPrompt(request.prompt)?.let { AzurePhraseListDto(it) },
+            phraseList = biasTerms(request)?.let { AzurePhraseListDto(it) },
         )
         val multipart = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
@@ -1125,7 +1162,7 @@ class OpenAiCompatibleClient(
                     addFormDataPart("language", language)
                     addFormDataPart("format", "true")
                 }
-                vocabularyFromPrompt(request.prompt).orEmpty()
+                biasTerms(request).orEmpty()
                     .filter { it.length <= XAI_KEYTERM_MAX_CHARS }
                     .forEach { addFormDataPart("keyterm", it) }
             }
@@ -1259,7 +1296,7 @@ class OpenAiCompatibleClient(
                     languageCodes = request.language
                         ?.takeIf { it.isNotEmpty() && it != "detect" }
                         ?.let { listOf(it) },
-                    customVocabulary = vocabularyFromPrompt(request.prompt),
+                    customVocabulary = biasTerms(request),
                 ),
             ),
         )
@@ -1326,6 +1363,22 @@ class OpenAiCompatibleClient(
      * `Meier` — which still biases towards the right name. With no glossary behind it, the sample's
      * own last sentence is what is left, and [vocabularyTermOf] turns that away too.
      */
+    /**
+     * Soniox's `context`: the style prompt as a plain string, as it always went; with keyterms, the
+     * object form that carries the prompt as `text` and the list as `terms`, within one budget.
+     */
+    private fun sonioxContext(request: TranscriptionRequest): JsonElement? {
+        val text = request.prompt?.takeIf { it.isNotBlank() }
+        val terms = Keyterms.forSoniox(request.keyterms, reserved = text?.length ?: 0)
+        if (terms.isEmpty()) return text?.let(::JsonPrimitive)
+        return JsonObject(
+            buildMap {
+                if (text != null) put("text", JsonPrimitive(text))
+                put("terms", JsonArray(terms.map(::JsonPrimitive)))
+            },
+        )
+    }
+
     private fun vocabularyFromPrompt(prompt: String?): List<String>? {
         val terms = prompt.orEmpty()
             .split(',', ';', '\n')
@@ -2054,6 +2107,7 @@ class OpenAiCompatibleClient(
         @SerialName("language_code") val languageCode: String? = null,
         @SerialName("language_detection") val languageDetection: Boolean? = null,
         @SerialName("speaker_labels") val speakerLabels: Boolean? = null,
+        @SerialName("keyterms_prompt") val keytermsPrompt: List<String>? = null,
     )
 
     @Serializable
@@ -2085,7 +2139,10 @@ class OpenAiCompatibleClient(
     )
 
     @Serializable
-    private data class AssemblySyncConfigDto(@SerialName("language_codes") val languageCodes: List<String>)
+    private data class AssemblySyncConfigDto(
+        @SerialName("language_codes") val languageCodes: List<String>? = null,
+        @SerialName("keyterms_prompt") val keytermsPrompt: List<String>? = null,
+    )
 
     @Serializable
     private data class AssemblySyncResponseDto(val text: String = "")
@@ -2101,7 +2158,13 @@ class OpenAiCompatibleClient(
         @SerialName("audio_url") val audioUrl: String,
         val model: String? = null,
         @SerialName("language_config") val languageConfig: GladiaLanguageConfigDto? = null,
+        @SerialName("custom_vocabulary") val customVocabulary: Boolean? = null,
+        @SerialName("custom_vocabulary_config") val customVocabularyConfig: GladiaVocabularyConfigDto? = null,
     )
+
+    /** Plain strings; Gladia also takes objects with intensity and pronunciations, which nobody here sets. */
+    @Serializable
+    private data class GladiaVocabularyConfigDto(val vocabulary: List<String>)
 
     @Serializable
     private data class GladiaJobDto(
@@ -2303,7 +2366,8 @@ class OpenAiCompatibleClient(
         val model: String,
         @SerialName("file_id") val fileId: String,
         @SerialName("language_hints") val languageHints: List<String>? = null,
-        val context: String? = null,
+        /** A plain string, or the object form with `text` and `terms` (docs read 2026-12-10). */
+        val context: JsonElement? = null,
     )
 
     @Serializable
@@ -2527,6 +2591,13 @@ class OpenAiCompatibleClient(
 
         /** xAI's documented limit per `keyterm` (up to 100 of them, which [vocabularyFromPrompt] already caps). */
         private const val XAI_KEYTERM_MAX_CHARS = 50
+
+        /** Statuses a provider answers a request body it will not take with; see [transcribe]. */
+        private val KEYTERM_REFUSED_STATUSES = setOf(400, 422)
+
+        /** A query value, with spaces as `%20` rather than the form encoding's `+`. */
+        private fun urlEncode(value: String): String =
+            java.net.URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
 
         /**
          * The single language to pin for Azure, or null to let MAI detect it.

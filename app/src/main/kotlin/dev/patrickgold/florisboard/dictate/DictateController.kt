@@ -47,6 +47,7 @@ import dev.patrickgold.florisboard.dictate.audio.Pcm16Resampler
 import dev.patrickgold.florisboard.dictate.audio.RecordingController
 import dev.patrickgold.florisboard.dictate.audio.SpeechGate
 import dev.patrickgold.florisboard.dictate.data.prompts.CommandTrigger
+import dev.patrickgold.florisboard.dictate.data.prompts.CustomWordList
 import dev.patrickgold.florisboard.dictate.data.prompts.DictatePromptDefaults
 import dev.patrickgold.florisboard.dictate.data.prompts.PromptModel
 import dev.patrickgold.florisboard.dictate.data.prompts.PromptsDatabaseHelper
@@ -1993,6 +1994,7 @@ object DictateController {
                     // Non-chat: style/punctuation prompt biases recognition (roadmap 2.4 / 4.11).
                     // Chat-audio: the full instruction (language + style + all auto-formatting) in one go.
                     prompt = if (chatAudio) buildChatAudioInstruction(appContext) else transcriptionStylePrompt(),
+                    keyterms = if (chatAudio) emptyList() else dictationKeyterms(),
                 )
                 val providerStartedNanos = SystemClock.elapsedRealtimeNanos()
                 val result = if (preset.transcriptionApi == TranscriptionApi.LOCAL_ONDEVICE) {
@@ -3204,7 +3206,7 @@ object DictateController {
         }
         val request = TranscriptionRequest(
             audioFile = packed ?: toUpload, model = model, language = language, prompt = prompt,
-            expectedLanguages = expectedLanguages(),
+            expectedLanguages = expectedLanguages(), keyterms = dictationKeyterms(),
         )
         return try {
             val result = if (preset.transcriptionApi == TranscriptionApi.LOCAL_ONDEVICE) {
@@ -4278,6 +4280,14 @@ object DictateController {
      */
     private fun transcriptionStylePrompt(): String? =
         DictatePromptDefaults.appendCustomWords(transcriptionStyleBasePrompt(), prefs.dictate.customWords.get())
+
+    /**
+     * The Wörterbuch again, as a list for the providers with a field of their own for it (ElevenLabs,
+     * AssemblyAI, Deepgram, Mistral, Gladia, Soniox, …). The prompt above still carries it for the rest;
+     * the client picks whichever the provider reads.
+     */
+    private fun dictationKeyterms(): List<String> =
+        CustomWordList.parse(prefs.dictate.customWords.get())
 
     /**
      * The style prompt WITHOUT the appended custom-words glossary — the predefined per-language sentence or

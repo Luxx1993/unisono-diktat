@@ -47,7 +47,7 @@ sprechen → (Transkription durch Anbieter) → optional KI-Aufräumen / Stil �
 | **Spracheingabe-Methode** | Dictate als Spracheingabe-Methode, zusammen mit einer fremden Tastatur (SwiftKey) nutzbar. | `dictate/recognition/DictateVoiceInputMethodService.kt` | vorhanden |
 | **System-Erkennungsdienst** | Dictate als systemweiter Spracherkenner (Standard-Android-`RecognitionService`). Manche Tastaturen (z. B. Gboard) nutzen ihn nicht. | `dictate/recognition/DictateRecognitionService.kt`, `RecognitionActivity.kt` | vorhanden; fügt eine Tastatur (SwiftKey) das Ergebnis des Popups nicht ein, schreibt diktat es selbst über die Bedienungshilfe ins Feld (`RecognitionInsertFallback.kt`). Das Popup endet nur durch Antippen (Pausen brechen nicht ab, „Stille kürzen“ schneidet sie vor dem Hochladen heraus; nach 30 s ohne Sprache bzw. 10 min ist Schluss) |
 | **Notizen** | Menü am schwebenden Button „Notiz diktieren“ (oder Schalter „Jedes Diktat als Notiz“): Text mit Datum und Uhrzeit in den Ordner „Notizen“ und in die Zwischenablage, ohne Audio, nichts ins Feld. Notizen einzeln oder alle löschen, kopieren, teilen. | `dictate/data/notes/`, `NoteSink.kt`, `DictateNotesScreen.kt` | vorhanden |
-| **Datei transkribieren** | Audiodatei wählen oder aus anderer App teilen, Ergebnis in eigener Ansicht. Auch im Menü des schwebenden Buttons. Mit ElevenLabs, AssemblyAI, Mistral (Voxtral) und Deepgram Sprechererkennung und Zeitstempel: Absätze „[mm:ss] Sprecher 1: Text“ (ab 1 Stunde „[h:mm:ss]“), Zeitstempel antippen springt im Player dorthin, Namen antippen benennt den Sprecher in allen Absätzen um. Kopieren, Teilen, Speichern, Umformulieren und Verlauf nehmen den Text mit Namen und Zeiten. Andere Anbieter: Hinweis, nur Text. | `dictate/importer/` (`SegmentedTranscript.kt`), `provider/TranscriptSegments.kt`, `FileTranscriptionActivity.kt` | vorhanden |
+| **Datei transkribieren** | Audiodatei wählen oder aus anderer App teilen, Ergebnis in eigener Ansicht. Auch im Menü des schwebenden Buttons. Mit ElevenLabs, AssemblyAI, Mistral (Voxtral) und Deepgram Sprechererkennung und Zeitstempel: Absätze „[mm:ss] Sprecher 1: Text“ (ab 1 Stunde „[h:mm:ss]“), Zeitstempel antippen springt im Player dorthin, Namen antippen benennt den Sprecher in allen Absätzen um. Kopieren, Teilen, Speichern, Umformulieren und Verlauf nehmen den Text mit Namen und Zeiten; die Umformulierung bekommt die Namen ausdrücklich mit, Namen bleiben beim Neu-Transkribieren erhalten. Andere Anbieter: Hinweis, nur Text. **Begriffe je Aufnahme** (Kopfzeile › „Begriffe“): eigene Liste nur für diese Datei, geht zusätzlich zum Wörterbuch an den Anbieter, „Neu transkribieren“ wendet sie an; nicht im Verlauf gespeichert. | `dictate/importer/` (`SegmentedTranscript.kt`), `provider/TranscriptSegments.kt`, `FileTranscriptionActivity.kt` | vorhanden |
 | ~~Volle Tastatur (IME)~~ | FlorisBoard-Tastatur mit Diktat-Leiste, Prompts, GIFs, Sticker, Scan, Übersetzung | – | **entfernt** (Abschnitt 13) |
 | ~~Wear OS~~ | Diktat von der Uhr | – | **entfernt** (Abschnitt 13) |
 
@@ -142,6 +142,14 @@ Zwei getrennte Dinge (im Entwurf in einem Tab „Wörterbuch“):
 
 Status: **vorhanden**. Das persönliche Wörterbuch der Tastatur ist **entfernt** (auch der Import eigener Wörter dorthin).
 Tab „Wörterbuch“ (`app/main/DictionaryTab.kt`): Feld zum Suchen und Hinzufügen, Wörter als Chips (Tippen = entfernen), Ersetzungen als Liste, Tippen öffnet den Ersetzungen-Bildschirm. Import/Export und Token-Anzeige bleiben unter Alle Einstellungen › Diktat.
+
+**Eigene Wörter als Keyterms** (Dezember 2026): Die Eigenen Wörter sind die globale Begriffsliste. Sie gehen bei Diktat und Datei
+an jeden Anbieter mit eigenem Begriffsfeld (`provider/Keyterms.kt`, Grenzen laut API-Doku vom 10.12.2026): ElevenLabs `keyterms`
+(Scribe v2 und neuer, höchstens 100, ElevenLabs berechnet dafür 20 % Aufpreis), AssemblyAI `keyterms_prompt` (Sync: in `config`),
+Deepgram `keyterm` (Nova-3, Flux) bzw. `keywords` (ältere Modelle, nur Einzelwörter), Mistral `context_bias`, Gladia
+`custom_vocabulary`, Soniox `context.terms`, Azure `phraseList`, xAI `keyterm`, Google `customVocabulary`. OpenAI, OpenRouter und
+eigene Server bekommen sie wie bisher im Prompt; das Offline-Modell gar nicht. Lehnt ein Anbieter die Anfrage mit 400/422 ab, wird
+einmal ohne Begriffe wiederholt. In „Datei transkribieren“ kommt je Aufnahme eine eigene Liste dazu (siehe Abschnitt 1).
 
 ## 10. Schwebender Button („Wolke“)
 

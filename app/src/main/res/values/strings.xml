@@ -853,6 +853,21 @@
     <string name="dictate__import_no_speakers" comment="Line above a transcript from a service without speaker detection; {provider} is that service">{provider} returns the text only. Speakers and timestamps come with ElevenLabs, AssemblyAI, Mistral and Deepgram.</string>
     <string name="dictate__import_rename_title" comment="Title of the dialog that renames a speaker">Rename speaker</string>
     <string name="dictate__import_rename_hint" comment="Explanation in the rename dialog; {name} is the speaker's current name">Applies to every paragraph of {name}. Leave empty for the numbered name.</string>
+    <!-- Keyterms of one transcribed file, sent on top of the dictionary (Wörterbuch). -->
+    <string name="dictate__import_terms_line" comment="Line in the file header; {own} is how many terms the user added for this file, {global} how many come from the dictionary">Terms: {own} for this file · {global} from the dictionary</string>
+    <string name="dictate__import_terms_line_empty" comment="Line in the file header when no terms are set at all">No terms set for names or jargon</string>
+    <string name="dictate__import_terms_edit" comment="Button in the file header that opens the terms of this file">Terms</string>
+    <string name="dictate__import_terms_title" comment="Title of the dialog for the terms of one file">Terms for this recording</string>
+    <string name="dictate__import_terms_hint" comment="Explanation at the top of the terms dialog">Names and jargon that come up in this recording. They are sent to the service on top of the dictionary, so they are spelled right.</string>
+    <string name="dictate__import_terms_placeholder" comment="Placeholder of the field that adds a term">Add a term</string>
+    <string name="dictate__import_terms_add" comment="Accessibility label of the button that adds the typed term">Add term</string>
+    <string name="dictate__import_terms_remove" comment="Accessibility label of a term chip; {term} is the term">Remove {term}</string>
+    <string name="dictate__import_terms_global" comment="Note in the terms dialog; {count} is how many terms the dictionary adds">The dictionary adds {count} more.</string>
+    <string name="dictate__import_terms_native" comment="Note in the terms dialog; {provider} is the transcription service">{provider} receives the terms as a list of its own.</string>
+    <string name="dictate__import_terms_prompt" comment="Note in the terms dialog for services without a terms field; {provider} is the transcription service">{provider} has no terms field; the terms go along as a hint in the prompt.</string>
+    <string name="dictate__import_terms_none" comment="Note in the terms dialog for services that cannot take terms; {provider} is the transcription service">{provider} cannot take terms. They are kept but not sent.</string>
+    <string name="dictate__import_terms_retranscribe" comment="Button in the terms dialog that saves the terms and transcribes the file again">Transcribe again</string>
+    <string name="dictate__import_terms_keep" comment="Button in the terms dialog that saves the terms without transcribing again">Keep</string>
     <string name="dictate__import_retry" comment="Button that starts the transcription over after it failed">Try again</string>
     <string name="dictate__import_no_file" comment="Shown when the share carried nothing we could read">No audio file was shared.</string>
     <string name="dictate__import_not_audio" comment="Shown when the shared file turned out to hold no sound at all">This file contains no audio.</string>

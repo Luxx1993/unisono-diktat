@@ -20,8 +20,12 @@ import dev.patrickgold.florisboard.dictate.audio.AudioDecode
 import dev.patrickgold.florisboard.dictate.audio.AudioWav
 import dev.patrickgold.florisboard.dictate.audio.AudioSpeedUp
 import dev.patrickgold.florisboard.dictate.audio.SpeechGate
+import dev.patrickgold.florisboard.dictate.data.prompts.CustomWordList
+import dev.patrickgold.florisboard.dictate.data.prompts.DictatePromptDefaults
 import dev.patrickgold.florisboard.dictate.dictateProxyConfig
 import dev.patrickgold.florisboard.dictate.provider.DictateApiException
+import dev.patrickgold.florisboard.dictate.provider.KeytermSupport
+import dev.patrickgold.florisboard.dictate.provider.Keyterms
 import dev.patrickgold.florisboard.dictate.provider.LocalTranscriptionProvider
 import dev.patrickgold.florisboard.dictate.provider.OpenAiCompatibleClient
 import dev.patrickgold.florisboard.dictate.provider.ProviderAccount
@@ -31,6 +35,7 @@ import dev.patrickgold.florisboard.dictate.provider.TranscriptSegment
 import dev.patrickgold.florisboard.dictate.provider.TranscriptSegments
 import dev.patrickgold.florisboard.dictate.provider.TranscriptionRequest
 import dev.patrickgold.florisboard.dictate.provider.TranscriptionResult
+import dev.patrickgold.florisboard.dictate.provider.keytermSupport
 import dev.patrickgold.florisboard.dictate.provider.supportsSpeakerSegments
 import dev.patrickgold.florisboard.dictate.transcriptTighteningSymbols
 import kotlinx.coroutines.Dispatchers
@@ -121,12 +126,15 @@ object ImportTranscriber {
      * this function owns — preparing, uploading, waiting for the answer; the copy before it and the
      * history entry after it belong to the caller. Cancellation is cooperative: the coroutine is
      * checked between pieces, so stopping a ten-part job never costs more than the part in flight.
+     *
+     * [extraTerms] are this recording's own keyterms, sent after the Wörterbuch's — see [keytermsFor].
      */
     suspend fun transcribe(
         context: Context,
         prefs: FlorisPreferenceModel,
         audio: File,
         onProgress: (ImportProgress) -> Unit = {},
+        extraTerms: List<String> = emptyList(),
     ): ImportResult = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         val account = accountFor(prefs)
@@ -137,6 +145,15 @@ object ImportTranscriber {
         // voice message or a meeting, and for a meeting "who said what, when" is the transcript.
         val speakersSupported = !onDevice &&
             supportsSpeakerSegments(preset.transcriptionApi, baseUrlFor(account, preset), model)
+        val terms = keytermsFor(prefs, extraTerms)
+        // Where the provider has no field for them, the same glossary the keyboard sends as its prompt.
+        val termPrompt = if (keytermSupport(preset.transcriptionApi, baseUrlFor(account, preset), model) ==
+            KeytermSupport.PROMPT
+        ) {
+            DictatePromptDefaults.appendCustomWords(null, terms.joinToString(", "))
+        } else {
+            null
+        }
 
         // Only announced when it is really about to happen: a short voice note has nothing to unpack,
         // and naming a step that takes no time is how "Preparing…" got its reputation.
@@ -180,6 +197,7 @@ object ImportTranscriber {
                 )
                 val result = transcribeOne(
                     appContext, prefs, account, preset, model, piece.file, onDevice, onUpload, speakersSupported,
+                    terms, termPrompt,
                 )
                 val text = result.text.trim()
                 if (text.isBlank()) continue
@@ -297,6 +315,8 @@ object ImportTranscriber {
         onDevice: Boolean,
         onUpload: ((sent: Long, total: Long) -> Unit)?,
         diarize: Boolean,
+        keyterms: List<String>,
+        termPrompt: String?,
     ): TranscriptionResult {
         // Time compression (issue #272), on the user's own setting and nothing else. It belongs here for
         // the same reason it belongs in the keyboard — every provider bills by duration — except that an
@@ -328,6 +348,7 @@ object ImportTranscriber {
         try {
             val result = transcribeFile(
                 appContext, prefs, account, preset, model, converted ?: source, onDevice, onUpload, diarize,
+                keyterms, termPrompt,
             )
             // The provider timed the faster copy; its seconds are worth `rate` of the original's.
             return if (spedUp != null) {
@@ -352,6 +373,8 @@ object ImportTranscriber {
         onDevice: Boolean,
         onUpload: ((sent: Long, total: Long) -> Unit)?,
         diarize: Boolean,
+        keyterms: List<String>,
+        termPrompt: String?,
     ): TranscriptionResult {
         val request = TranscriptionRequest(
             audioFile = audio,
@@ -365,6 +388,10 @@ object ImportTranscriber {
                 selectionRaw = prefs.dictate.inputLanguages.get(),
             ),
             diarize = diarize,
+            // The client sends these in the provider's own field and, should the provider refuse the
+            // list, asks once more without it.
+            keyterms = if (onDevice) emptyList() else keyterms,
+            prompt = termPrompt,
         )
         return if (onDevice) {
             LocalTranscriptionProvider(
@@ -425,6 +452,21 @@ object ImportTranscriber {
         account: ProviderAccount,
         preset: dev.patrickgold.florisboard.dictate.provider.ProviderPreset,
     ): String = baseUrlOverrideFor(account, preset) ?: preset.baseUrl
+
+    /**
+     * The keyterms a file goes out with: the Wörterbuch, then the recording's own, each once. The
+     * Wörterbuch is the global list the keyboard sends too; [extra] is what the screen adds for one file.
+     */
+    fun keytermsFor(prefs: FlorisPreferenceModel, extra: List<String>): List<String> =
+        Keyterms.clean(CustomWordList.parse(prefs.dictate.customWords.get()) + extra)
+
+    /** How the configured provider takes keyterms, for the screen's note under the list. */
+    fun keytermSupportFor(prefs: FlorisPreferenceModel): KeytermSupport {
+        val account = accountFor(prefs)
+        val preset = presetFor(account)
+        val model = account.transcriptionModel.ifBlank { preset.defaultTranscriptionModel ?: "" }
+        return keytermSupport(preset.transcriptionApi, baseUrlFor(account, preset), model)
+    }
 
     /** The provider this import uses: the one configured for transcription, like every other path. */
     fun accountFor(prefs: FlorisPreferenceModel): ProviderAccount =
