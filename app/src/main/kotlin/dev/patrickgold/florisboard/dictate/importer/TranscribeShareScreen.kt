@@ -90,6 +90,8 @@ import dev.patrickgold.florisboard.dictate.provider.DictateRewording
 import dev.patrickgold.florisboard.dictate.provider.Keyterms
 import dev.patrickgold.florisboard.dictate.provider.OpenAiCompatibleClient
 import dev.patrickgold.florisboard.dictate.provider.ProviderRegistry
+import dev.patrickgold.florisboard.dictate.provider.RecordedAt
+import dev.patrickgold.florisboard.dictate.provider.RecordingDate
 import dev.patrickgold.florisboard.dictate.provider.TranscriptFormat
 import dev.patrickgold.florisboard.dictate.provider.TranscriptSegment
 import dev.patrickgold.florisboard.dictate.provider.TranscriptionApi
@@ -104,6 +106,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.florisboard.lib.compose.stringRes
 import java.io.File
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /**
  * The screen a shared voice message lands on (issue #301).
@@ -408,12 +412,14 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
             try {
                 val before = text
                 // Paragraphs with names in them: the rewording is told so, and told the names, so who
-                // said what comes back under the names the user gave rather than "Speaker 1".
-                val note = if (segments.isNotEmpty()) {
+                // said what comes back under the names the user gave rather than "Speaker 1". And the day
+                // the file was recorded, where it says: a Besprechungsvermerk transcribed a day later is
+                // still dated the day of the meeting.
+                val note = listOfNotNull(
                     TranscriptFormat.rewordNote(formatted.speakers.map { nameOf(it.speaker) })
-                } else {
-                    null
-                }
+                        .takeIf { segments.isNotEmpty() },
+                    info?.recordedAt?.let { RecordingDate.note(it) },
+                ).joinToString("\n\n").ifBlank { null }
                 val result = rewordWith(context, body, before, note)
                 original = before
                 text = result
@@ -915,6 +921,9 @@ private fun Header(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = listOfNotNull(
+                    // Shown because it is what the rewording is told: a wrong date is caught here, not in
+                    // the header of a finished note.
+                    info?.recordedAt?.let { formatRecordedAt(it) },
                     info?.durationSecs?.takeIf { it > 0 }?.let { formatDuration(it) },
                     info?.sizeBytes?.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) },
                     providerName.takeIf { it.isNotBlank() },
@@ -992,6 +1001,12 @@ private suspend fun rewordWith(context: Context, promptBody: String, transcript:
         autoApplyPrompts = listOf(DictateRewording.Prompt(promptBody)),
         reasoningEffort = preset.reasoningEffortWhenOff(chatModel),
     )
+}
+
+/** "10.12.2026, 13:26" in the phone's own format, or the day alone when the file gave no time. */
+private fun formatRecordedAt(at: RecordedAt): String {
+    val day = at.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    return at.time?.let { day + ", " + it.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) } ?: day
 }
 
 private fun formatDuration(seconds: Long): String {

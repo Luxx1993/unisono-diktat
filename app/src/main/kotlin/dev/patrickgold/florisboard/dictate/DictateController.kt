@@ -69,6 +69,8 @@ import dev.patrickgold.florisboard.dictate.provider.RealtimeApi
 import dev.patrickgold.florisboard.dictate.provider.RealtimeCallbacks
 import dev.patrickgold.florisboard.dictate.provider.RealtimeClient
 import dev.patrickgold.florisboard.dictate.provider.RealtimeSession
+import dev.patrickgold.florisboard.dictate.provider.RecordedAt
+import dev.patrickgold.florisboard.dictate.provider.RecordingDate
 import dev.patrickgold.florisboard.dictate.provider.AudioContainer
 import dev.patrickgold.florisboard.dictate.provider.ProviderAccount
 import dev.patrickgold.florisboard.dictate.provider.ProviderPreset
@@ -4197,6 +4199,9 @@ object DictateController {
         val content = buildString {
             append(instruction)
             if (sys.isNotBlank()) append("\n\n").append(sys)
+            // The date, for a style that dates its note or resolves "morgen" (the Besprechungsvermerk); the
+            // note itself tells every other style to leave it out.
+            append("\n\n").append(dictationDateNote())
             // The dictation set off by a line of its own (REWORDING_TEXT_DIVIDER). Run on straight after a
             // German instruction, an English dictation read as part of one German message, and the answer
             // came back translated (live test 2026-12-01) although the rule above says to keep its language.
@@ -4204,6 +4209,13 @@ object DictateController {
         }
         return withoutEchoedDivider(requestRewordRaw(content, reasoning, reasoningCustom))
     }
+
+    /**
+     * When this dictation was made, for the rewording (December 2026). The clock now rather than the moment
+     * the recording started: the rewording follows the stop within seconds, and what a dated note needs is
+     * the day. Only a recording kept after an interruption and sent on a later day is off by that much.
+     */
+    private fun dictationDateNote(): String = RecordingDate.note(RecordedAt.of(java.time.LocalDateTime.now()))
 
     /** A model that repeats the divider line in front of its answer must not put it into the field. Pure. */
     internal fun withoutEchoedDivider(output: String): String {
@@ -4336,6 +4348,8 @@ object DictateController {
                 promptsDb(context).getAll().filter { it.autoApply && it.snippetBody() == null }
             }
             autoApply.forEach { p -> p.prompt?.takeIf { it.isNotBlank() }?.let { parts.add(it) } }
+            // The same date the two-call path hands its prompts (see [requestReword]).
+            if (autoApply.isNotEmpty()) parts.add(dictationDateNote())
         }
         // The same anchor the two-call path gets from REWORDING_BE_PRECISE (issue #268). The prompts
         // folded in above are seeded in the device's locale, so on a Ukrainian phone a "fix my grammar"

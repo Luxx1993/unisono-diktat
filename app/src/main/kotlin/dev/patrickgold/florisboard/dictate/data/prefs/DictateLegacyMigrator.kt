@@ -295,7 +295,7 @@ object DictateLegacyMigrator {
     }
 
     /**
-     * Adds the five styles of Entwurf 3 (Aufräumen, Wörtlich, E-Mail, Chat, Aktenvermerk) once to an install
+     * Adds the built-in styles (Aufräumen, Wörtlich, E-Mail, Chat, Aktenvermerk, Besprechungsvermerk) once to an install
      * whose prompt database predates them; a fresh one is seeded with them when the database is created.
      * The user's own prompts stay as they are, see [PromptsDatabaseHelper.addMissingStyles]. Idempotent via
      * `prefs.dictate.stylesSeeded`.

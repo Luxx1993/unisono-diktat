@@ -15,6 +15,7 @@ import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,8 +29,11 @@ import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.apptheme.FlorisAppTheme
 import dev.patrickgold.florisboard.dictate.acceptsSharedUri
+import dev.patrickgold.florisboard.dictate.provider.RecordedAt
+import dev.patrickgold.florisboard.dictate.provider.RecordingDate
 import org.florisboard.lib.compose.ProvideLocalizedResources
 import java.io.File
+import java.time.ZoneId
 
 /**
  * "Share → Dictate" for a voice message (issue #301).
@@ -158,6 +162,11 @@ data class SharedFileInfo(
      * honest place to find that out is here, before anything is uploaded.
      */
     val hasAudio: Boolean,
+    /**
+     * When the recording was made, as far as the file says (see [RecordingDate.resolve]); null when it
+     * says nothing. Goes to the rewording, so a dated note carries the meeting's day, not today's.
+     */
+    val recordedAt: RecordedAt? = null,
 )
 
 /** 80 ms between copy progress reports — often enough to look live, rarely enough to be free. */
@@ -170,25 +179,41 @@ private const val COPY_REPORT_INTERVAL_NANOS = 80_000_000L
  * whether there is a video to unpack, and what to count the copy's progress against. [sizeBytes] is 0
  * when the provider does not say — never a reason to guess one.
  */
-data class SharedFileHeader(val displayName: String, val sizeBytes: Long)
+data class SharedFileHeader(
+    val displayName: String,
+    val sizeBytes: Long,
+    /** When the provider says the file last changed, in milliseconds; null when it does not say. */
+    val lastModifiedMs: Long? = null,
+)
 
-/** Reads [uri]'s name and size. Cheap: one cursor query, no bytes moved. */
+/** Reads [uri]'s name, size and last change. Cheap: one cursor query, no bytes moved. */
 fun readSharedFileHeader(context: Context, uri: Uri): SharedFileHeader {
     var name = "shared_audio"
     var size = 0L
+    var modified: Long? = null
     runCatching {
         context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
             val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+            // The picker's documents providers say it in milliseconds; MediaStore says it in seconds under
+            // a name of its own. A share through a FileProvider says neither, and that is fine: the date is
+            // a fallback behind the file name and the container's own (see RecordingDate.resolve).
+            val docModifiedIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+            val mediaModifiedIndex = cursor.getColumnIndex("date_modified")
             if (cursor.moveToFirst()) {
                 if (nameIndex >= 0) cursor.getString(nameIndex)?.let { name = it }
                 if (sizeIndex >= 0) size = cursor.getLong(sizeIndex)
+                modified = when {
+                    docModifiedIndex >= 0 && !cursor.isNull(docModifiedIndex) -> cursor.getLong(docModifiedIndex)
+                    mediaModifiedIndex >= 0 && !cursor.isNull(mediaModifiedIndex) -> cursor.getLong(mediaModifiedIndex) * 1000L
+                    else -> null
+                }?.takeIf { it > 0L }
             }
         }
     }
     // The extension travels with the file: providers infer the audio format from it, and the decoder
     // uses it to tell a video container from an audio one.
-    return SharedFileHeader(name.substringAfterLast('/').ifBlank { "shared_audio" }, size)
+    return SharedFileHeader(name.substringAfterLast('/').ifBlank { "shared_audio" }, size, modified)
 }
 
 /**
@@ -248,9 +273,13 @@ fun copySharedFile(
             mmr.setDataSource(target.absolutePath)
             val secs = (mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) / 1000L
             val audio = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
-            secs to audio
+            Probe(secs, audio, mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE))
         }
-    }.getOrDefault(0L to false)
+    }.getOrDefault(Probe(0L, false, null))
+    val recordedAt = RecordingDate.resolve(safeName, probe.date, resolved.lastModifiedMs, ZoneId.systemDefault())
 
-    return target to SharedFileInfo(safeName, size, probe.first, probe.second)
+    return target to SharedFileInfo(safeName, size, probe.durationSecs, probe.hasAudio, recordedAt)
 }
+
+/** What [copySharedFile] reads out of the copied file itself. */
+private data class Probe(val durationSecs: Long, val hasAudio: Boolean, val date: String?)

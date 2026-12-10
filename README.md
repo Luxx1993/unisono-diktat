@@ -22,7 +22,7 @@
   Sprechpausen. Am Ende ist der Text fast sofort da.
 - **Spracheingabe für andere Tastaturen**: Tastaturen, deren Mikrofon-Taste auf die Spracheingabe umschaltet (zum
   Beispiel SwiftKey), und Apps, die Androids Spracherkennung nutzen, diktieren über diktat.
-- **Stile**: Wie die KI aufräumt. Mitgeliefert sind Aufräumen, Wörtlich, E-Mail, Chat und Aktenvermerk. Eigene Stile
+- **Stile**: Wie die KI aufräumt. Mitgeliefert sind Aufräumen, Wörtlich, E-Mail, Chat, Aktenvermerk und Besprechungsvermerk. Eigene Stile
   lassen sich im Tab „Stile“ anlegen, bearbeiten und löschen. Der aktive Stil läuft nach jedem Diktat.
 - **Wörterbuch**: Eigene Wörter (Namen, Fachbegriffe), die das Sprachmodell richtig schreiben soll, und Ersetzungen,
   die nach dem Diktat automatisch getauscht werden.
