@@ -23,6 +23,9 @@ object Keyterms {
     const val ASSEMBLY_MAX_TERMS = 200
     private const val ASSEMBLY_MAX_WORDS = 6
 
+    const val ASSEMBLY_STREAMING_MAX_TERMS = 100
+    private const val ASSEMBLY_STREAMING_MAX_CHARS = 50
+
     /** AssemblyAI's Sync API: 100 terms and 8000 characters across all of them. */
     const val ASSEMBLY_SYNC_MAX_TERMS = 100
     private const val ASSEMBLY_SYNC_MAX_TOTAL_CHARS = 8000
@@ -60,6 +63,14 @@ object Keyterms {
 
     fun forAssembly(terms: List<String>): List<String> =
         clean(terms).filter { words(it) <= ASSEMBLY_MAX_WORDS }.take(ASSEMBLY_MAX_TERMS)
+
+    /**
+     * AssemblyAI's streaming `keyterms_prompt`: a hundred terms of up to fifty characters ("requests with
+     * more than 100 keyterms return an error"; longer terms are ignored). Free on streaming (pricing page,
+     * 2026-11-10), unlike the async add-on.
+     */
+    fun forAssemblyStreaming(terms: List<String>): List<String> =
+        clean(terms).filter { it.length <= ASSEMBLY_STREAMING_MAX_CHARS }.take(ASSEMBLY_STREAMING_MAX_TERMS)
 
     fun forAssemblySync(terms: List<String>): List<String> =
         withinTotal(clean(terms).filter { words(it) <= ASSEMBLY_MAX_WORDS }, ASSEMBLY_SYNC_MAX_TOTAL_CHARS)

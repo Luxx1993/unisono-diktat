@@ -2712,6 +2712,7 @@ object DictateController {
                     // Same as the batch path: the three providers with a list-shaped language field hear
                     // which languages to expect instead of nothing at all (#99).
                     expectedLanguages = expectedLanguages(),
+                    keyterms = dictationKeyterms(),
                 )
             }
         }.getOrElse { realtimeFailed = true; null } ?: return null

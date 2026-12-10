@@ -150,6 +150,10 @@ Deepgram `keyterm` (Nova-3, Flux) bzw. `keywords` (ältere Modelle, nur Einzelw�
 `custom_vocabulary`, Soniox `context.terms`, Azure `phraseList`, xAI `keyterm`, Google `customVocabulary`. OpenAI, OpenRouter und
 eigene Server bekommen sie wie bisher im Prompt; das Offline-Modell gar nicht. Lehnt ein Anbieter die Anfrage mit 400/422 ab, wird
 einmal ohne Begriffe wiederholt. In „Datei transkribieren“ kommt je Aufnahme eine eigene Liste dazu (siehe Abschnitt 1).
+Live-Diktat: nur AssemblyAI nimmt die Begriffe an (`keyterms_prompt`, ein JSON-Array, höchstens 100 Begriffe zu je höchstens 50 Zeichen,
+auf Streaming ohne Aufpreis); die anderen Echtzeit-Anbieter bekommen sie noch nicht. Bei AssemblyAI kosten Begriffe in Dateien und
+Nicht-Live-Diktaten 0,05 $/Stunde extra (Preisseite vom 10.11.2026). Dateien gehen bei AssemblyAI immer über die async-API, auch wenn
+fürs Diktat das Sync-Modell gewählt ist (Sync: höchstens 20 Minuten, keine Sprecher).
 
 ## 10. Schwebender Button („Wolke“)
 

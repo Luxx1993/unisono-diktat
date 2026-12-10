@@ -77,6 +77,20 @@ class KeytermsTest : FunSpec({
         keytermSupport(TranscriptionApi.LOCAL_ONDEVICE, "", "whisper") shouldBe KeytermSupport.NONE
     }
 
+    test("AssemblyAI live gets keyterms_prompt as one JSON array, a hundred terms of up to fifty characters") {
+        val url = assemblyRealtimeUrl("assemblyai-stt-3-7-realtime", listOf("Frau Kaya", "Estrich", "x".repeat(51)))
+        url shouldContain "&speech_model=assemblyai-stt-3-7-realtime"
+        url shouldContain "&keyterms_prompt=%5B%22Frau%20Kaya%22%2C%22Estrich%22%5D"
+        assemblyRealtimeUrl("assemblyai-stt-3-7-realtime", emptyList()) shouldNotContain "keyterms_prompt"
+        Keyterms.forAssemblyStreaming((1..150).map { "T$it" }) shouldHaveSize 100
+    }
+
+    test("a file goes to AssemblyAI's async API even when dictation uses Sync") {
+        fileTranscriptionModel(TranscriptionApi.ASSEMBLYAI_ASYNC, "universal-3-5-pro-sync") shouldBe "universal-3-5-pro"
+        fileTranscriptionModel(TranscriptionApi.ASSEMBLYAI_ASYNC, "assemblyai-stt-3-7") shouldBe "assemblyai-stt-3-7"
+        fileTranscriptionModel(TranscriptionApi.OPENAI_MULTIPART, "whisper-sync") shouldBe "whisper-sync"
+    }
+
     test("the rewording note names the speakers and leaves the language alone") {
         val note = TranscriptFormat.rewordNote(listOf("Frau Kaya", "Herr Schneider", "Frau Kaya"))
         note shouldContain "The speakers are: Frau Kaya, Herr Schneider."

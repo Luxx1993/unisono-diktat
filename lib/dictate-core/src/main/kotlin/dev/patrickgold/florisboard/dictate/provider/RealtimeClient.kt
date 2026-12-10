@@ -92,6 +92,8 @@ object RealtimeClient {
         callbacks: RealtimeCallbacks,
         baseUrl: String? = null,
         expectedLanguages: List<String> = emptyList(),
+        /** The Wörterbuch, for the sessions with a field for it (AssemblyAI); the others ignore it. */
+        keyterms: List<String> = emptyList(),
     ): RealtimeSession = when (api) {
         RealtimeApi.OPENAI ->
             OpenAiRealtimeSession(wsClient, apiKey, model, language, callbacks, baseUrl, expectedLanguages)
@@ -100,7 +102,8 @@ object RealtimeClient {
         RealtimeApi.SONIOX ->
             SonioxRealtimeSession(wsClient, apiKey, model, language, callbacks, baseUrl, expectedLanguages)
                 .also { it.connect() }
-        RealtimeApi.ASSEMBLYAI -> AssemblyAiRealtimeSession(wsClient, apiKey, model, language, callbacks).also { it.connect() }
+        RealtimeApi.ASSEMBLYAI ->
+            AssemblyAiRealtimeSession(wsClient, apiKey, model, language, callbacks, keyterms).also { it.connect() }
         RealtimeApi.ELEVENLABS -> ElevenLabsRealtimeSession(wsClient, apiKey, model, language, callbacks).also { it.connect() }
         RealtimeApi.GEMINI ->
             GeminiRealtimeSession(wsClient, apiKey, model, language, callbacks, expectedLanguages)
@@ -429,26 +432,16 @@ private class AssemblyAiRealtimeSession(
     private val model: String,
     private val language: String?,
     private val callbacks: RealtimeCallbacks,
+    private val keyterms: List<String> = emptyList(),
 ) : RealtimeSession {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private var ws: WebSocket? = null
     @Volatile private var done = false
 
-    private companion object {
-        const val URL = "wss://streaming.assemblyai.com/v3/ws?sample_rate=16000&encoding=pcm_s16le"
-
-        /** The `speech_model` values the streaming docs list (2026-11-19); anything else (an older stored id) is left to the default. */
-        val MODELS = setOf(
-            "assemblyai-stt-3-7-realtime", "assemblyai-stt-3-7-realtime-agent", "universal-3-6-pro",
-            "universal-3-5-pro", "universal-streaming-english", "universal-streaming-multilingual",
-        )
-    }
-
     fun connect() {
         // Universal Streaming is selected by the /v3/ws endpoint itself; the raw key goes in Authorization.
-        val url = if (model in MODELS) "$URL&speech_model=$model" else URL
-        val request = Request.Builder().url(url).header("Authorization", apiKey).build()
+        val request = Request.Builder().url(assemblyRealtimeUrl(model, keyterms)).header("Authorization", apiKey).build()
         ws = client.newWebSocket(request, listener)
     }
 
@@ -1488,5 +1481,29 @@ internal fun languageHintsOf(language: String?, expectedLanguages: List<String>)
  * narrower field set than OpenAI's (no `prompt`, no `response_format`, two-letter `language`). Judged
  * by the host, so a Voxtral model reached through OpenRouter or a custom server keeps the OpenAI form.
  */
+private const val ASSEMBLY_REALTIME_URL = "wss://streaming.assemblyai.com/v3/ws?sample_rate=16000&encoding=pcm_s16le"
+
+/** The `speech_model` values the streaming docs list (2026-11-19); anything else (an older stored id) is left to the default. */
+private val ASSEMBLY_REALTIME_MODELS = setOf(
+    "assemblyai-stt-3-7-realtime", "assemblyai-stt-3-7-realtime-agent", "universal-3-6-pro",
+    "universal-3-5-pro", "universal-streaming-english", "universal-streaming-multilingual",
+)
+
+/**
+ * The address an AssemblyAI streaming session opens. [keyterms] go in `keyterms_prompt`, which is one
+ * parameter holding a JSON array, not a parameter per term (streaming docs read 2026-12-10). On
+ * streaming they cost nothing extra, so the Wörterbuch goes with every live dictation.
+ */
+internal fun assemblyRealtimeUrl(model: String, keyterms: List<String>): String = buildString {
+    append(ASSEMBLY_REALTIME_URL)
+    if (model in ASSEMBLY_REALTIME_MODELS) append("&speech_model=").append(model)
+    val terms = Keyterms.forAssemblyStreaming(keyterms)
+    if (terms.isNotEmpty()) {
+        val array = kotlinx.serialization.json.JsonArray(terms.map { kotlinx.serialization.json.JsonPrimitive(it) })
+        append("&keyterms_prompt=")
+        append(java.net.URLEncoder.encode(array.toString(), Charsets.UTF_8.name()).replace("+", "%20"))
+    }
+}
+
 internal fun isMistralVoxtral(baseUrl: String, model: String): Boolean =
     baseUrl.contains("api.mistral.ai", ignoreCase = true) && model.lowercase().startsWith("voxtral")

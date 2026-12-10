@@ -176,6 +176,15 @@ data class TranscriptionResult(
  * endpoint (`segments` with `speaker_id`) and Deepgram (`utterances`). AssemblyAI's Sync API has no
  * diarization; Gladia has it, but its result shape is not verified yet, so it is not claimed.
  */
+/**
+ * The model a shared file goes out with. The same as dictation, except that AssemblyAI's Sync choice
+ * (`…-sync`) becomes the same model over the async API: the Sync API takes 20 minutes at most and has
+ * no speakers, and a file is where both matter, while the one-request speed it buys matters to a
+ * dictation, not to a recording that takes minutes to transcribe anyway.
+ */
+fun fileTranscriptionModel(api: TranscriptionApi, model: String): String =
+    if (api == TranscriptionApi.ASSEMBLYAI_ASYNC) model.removeSuffix(ProviderRegistry.ASSEMBLYAI_SYNC_SUFFIX) else model
+
 fun supportsSpeakerSegments(api: TranscriptionApi, baseUrl: String, model: String): Boolean = when (api) {
     TranscriptionApi.ELEVENLABS_MULTIPART, TranscriptionApi.DEEPGRAM -> true
     TranscriptionApi.ASSEMBLYAI_ASYNC -> !model.endsWith(ProviderRegistry.ASSEMBLYAI_SYNC_SUFFIX)

@@ -35,6 +35,7 @@ import dev.patrickgold.florisboard.dictate.provider.TranscriptSegment
 import dev.patrickgold.florisboard.dictate.provider.TranscriptSegments
 import dev.patrickgold.florisboard.dictate.provider.TranscriptionRequest
 import dev.patrickgold.florisboard.dictate.provider.TranscriptionResult
+import dev.patrickgold.florisboard.dictate.provider.fileTranscriptionModel
 import dev.patrickgold.florisboard.dictate.provider.keytermSupport
 import dev.patrickgold.florisboard.dictate.provider.supportsSpeakerSegments
 import dev.patrickgold.florisboard.dictate.transcriptTighteningSymbols
@@ -140,7 +141,7 @@ object ImportTranscriber {
         val account = accountFor(prefs)
         val preset = presetFor(account)
         val onDevice = preset.transcriptionApi == TranscriptionApi.LOCAL_ONDEVICE
-        val model = account.transcriptionModel.ifBlank { preset.defaultTranscriptionModel ?: "" }
+        val model = modelFor(account, preset)
         // Speakers and timestamps are asked for wherever the provider has them: a shared file is a
         // voice message or a meeting, and for a meeting "who said what, when" is the transcript.
         val speakersSupported = !onDevice &&
@@ -464,9 +465,17 @@ object ImportTranscriber {
     fun keytermSupportFor(prefs: FlorisPreferenceModel): KeytermSupport {
         val account = accountFor(prefs)
         val preset = presetFor(account)
-        val model = account.transcriptionModel.ifBlank { preset.defaultTranscriptionModel ?: "" }
-        return keytermSupport(preset.transcriptionApi, baseUrlFor(account, preset), model)
+        return keytermSupport(preset.transcriptionApi, baseUrlFor(account, preset), modelFor(account, preset))
     }
+
+    /** The configured transcription model, as a file sends it ([fileTranscriptionModel]). */
+    fun modelFor(
+        account: ProviderAccount,
+        preset: dev.patrickgold.florisboard.dictate.provider.ProviderPreset,
+    ): String = fileTranscriptionModel(
+        preset.transcriptionApi,
+        account.transcriptionModel.ifBlank { preset.defaultTranscriptionModel ?: "" },
+    )
 
     /** The provider this import uses: the one configured for transcription, like every other path. */
     fun accountFor(prefs: FlorisPreferenceModel): ProviderAccount =
