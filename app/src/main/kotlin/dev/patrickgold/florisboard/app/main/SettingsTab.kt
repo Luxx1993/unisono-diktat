@@ -298,6 +298,7 @@ internal fun SettingsTab() {
 
     UGroupLabel(stringRes(R.string.main__settings_group_app))
     var showBackup by remember { mutableStateOf(false) }
+    var showWhatsNew by remember { mutableStateOf(false) }
     UCard {
         UNavRow(
             title = stringRes(R.string.settings__other__title),
@@ -316,10 +317,21 @@ internal fun SettingsTab() {
         }
         UDivider()
         UNavRow(
+            title = stringRes(R.string.whats_new__settings_row),
+            subtitle = stringRes(R.string.whats_new__settings_row_summary),
+            icon = UnisonoIcons.Sparkle,
+            onClick = { showWhatsNew = true },
+        )
+        UDivider()
+        UNavRow(
             title = stringRes(R.string.about__title),
             icon = UnisonoIcons.Book,
             onClick = { navController.navigate(Routes.Settings.About) },
         )
+    }
+
+    if (showWhatsNew) {
+        WhatsNewDialog(WhatsNew.entries.sortedByDescending { it.id }) { showWhatsNew = false }
     }
 
     if (showVoiceInput) {
