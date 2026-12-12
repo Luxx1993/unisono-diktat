@@ -885,4 +885,16 @@
     <string name="dictate__record_mode_hold">Gedrückt halten zum Aufnehmen, loslassen zum Senden</string>
     <string name="dictate__record_mode_tap_short">Antippen zum Starten und Stoppen</string>
     <string name="dictate__record_mode_hold_short">Gedrückt halten</string>
+    <string name="whats_new__title">Neu in diktat</string>
+    <string name="whats_new__done">Verstanden</string>
+    <string name="whats_new__settings_row">Neuigkeiten</string>
+    <string name="whats_new__settings_row_summary">Was zuletzt dazugekommen ist</string>
+    <string name="whats_new__speakers_title">Sprecher und Zeitstempel</string>
+    <string name="whats_new__speakers_text">„Datei transkribieren“ erkennt, wer spricht, und setzt vor jeden Absatz einen Zeitstempel. Tippe auf einen Namen, um ihn zu ändern, oder auf einen Zeitstempel, um an die Stelle zu springen. Mit ElevenLabs, AssemblyAI, Mistral und Deepgram.</string>
+    <string name="whats_new__keyterms_title">Begriffe für bessere Erkennung</string>
+    <string name="whats_new__keyterms_text">Dein Wörterbuch geht jetzt direkt an den Anbieter, damit Namen und Fachwörter richtig erkannt werden. In „Datei transkribieren“ gibst du über „Begriffe“ zusätzlich Wörter nur für diese Aufnahme an.</string>
+    <string name="whats_new__minutes_title">Stil „Besprechungsvermerk“</string>
+    <string name="whats_new__minutes_text">Macht aus einer aufgenommenen Besprechung einen Vermerk mit Datum, Teilnehmenden, Ergebnissen, Aufgaben und offenen Fragen. Das Aufnahmedatum liest diktat aus der Datei und zeigt es oben neben der Dauer.</string>
+    <string name="whats_new__word_list_title">Mehrere Wörter auf einmal</string>
+    <string name="whats_new__word_list_text">Im Tab „Wörterbuch“ kannst du eine ganze Liste einfügen, getrennt durch Komma, Semikolon oder Zeilen. Wörter, die schon drinstehen, werden übersprungen.</string>
 </resources>

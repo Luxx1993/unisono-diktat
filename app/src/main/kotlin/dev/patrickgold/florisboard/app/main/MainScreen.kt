@@ -104,6 +104,7 @@ fun MainScreen() {
         }
         MainNavBar(selected = tab, onSelect = { tab = it })
     }
+    WhatsNewOnUpdate()
 }
 
 @Composable

@@ -725,6 +725,12 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
             key = "internal__version_last_whats_new",
             default = VersionName.DEFAULT_RAW,
         )
+        // The newest entry of the "Neu in diktat" pop-up (app/main/WhatsNew.kt) this install has seen; -1
+        // until it is decided. Ids rather than versions: every debug build is versioned 6.4.0.
+        val whatsNewSeen = int(
+            key = "internal__whats_new_seen",
+            default = -1,
+        )
         val notificationPermissionState = enum(
             key = "internal__notification_permission_state",
             default = NotificationPermissionState.NOT_SET,

@@ -990,4 +990,16 @@
     <string name="dictate__record_mode_hold">Hold to record, release to send</string>
     <string name="dictate__record_mode_tap_short">Tap to start and stop</string>
     <string name="dictate__record_mode_hold_short">Hold to record</string>
+    <string name="whats_new__title">New in diktat</string>
+    <string name="whats_new__done">Got it</string>
+    <string name="whats_new__settings_row">What\'s new</string>
+    <string name="whats_new__settings_row_summary">What was added lately</string>
+    <string name="whats_new__speakers_title">Speakers and timestamps</string>
+    <string name="whats_new__speakers_text">“Transcribe file” tells who is speaking and puts a timestamp before every paragraph. Tap a name to change it, or a timestamp to jump there. With ElevenLabs, AssemblyAI, Mistral and Deepgram.</string>
+    <string name="whats_new__keyterms_title">Terms for better recognition</string>
+    <string name="whats_new__keyterms_text">Your dictionary now goes straight to the provider, so names and technical terms are recognised. In “Transcribe file”, “Terms” adds words for that one recording.</string>
+    <string name="whats_new__minutes_title">“Meeting minutes” style</string>
+    <string name="whats_new__minutes_text">Turns a recorded meeting into minutes with date, participants, decisions, action items and open questions. diktat reads the recording date from the file and shows it next to the duration.</string>
+    <string name="whats_new__word_list_title">Several words at once</string>
+    <string name="whats_new__word_list_text">In the Dictionary tab you can paste a whole list, separated by commas, semicolons or lines. Words already there are skipped.</string>
 </resources>

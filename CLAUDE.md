@@ -39,6 +39,8 @@ APK unter `app/build/outputs/apk/debug/`. Debug-Builds sind mit einem Debug-Schl
 
 **APK veröffentlichen:** Der Workflow `.github/workflows/apk.yml` baut bei jedem Push auf `diktat-edition` oder `ccr-*` (außer reinen Doku-Änderungen) und legt die APK samt `version.json` auf den Zweig `apk` (auch von Hand startbar: Actions › APK › Run workflow). Der feste Link in der README (`…/raw/apk/Dictate-Diktat-arm64.apk`) und der Update-Button in der App zeigen dann auf die neue Version. Nach jeder abgeschlossenen Änderung, die Lukas auf dem S24 testen soll, pushen, den Lauf abwarten und den Link nennen. Signiert wird mit dem festen diktat-Schlüssel: verschlüsselt als `debug.keystore.enc` auf dem Zweig `signing`, Passwort nur im Secret `DIKTAT_SIGNING_PASSWORD`. Zweig und Secret nie löschen, sonst gibt es kein Update über die installierte App mehr (der erste Schlüssel ging im November 2026 mit einem Container verloren). `scripts/publish-apk.sh` ist das Skript, das der Workflow ausführt; lokal nur mit `--dry-run`.
 
+**Neu in diktat:** Eine neue Funktion, die Lukas kennen sollte, bekommt einen Eintrag in `app/main/WhatsNew.kt` (nächste Id, Titel und Text in `values-de` und `values`). Nach dem Update zeigt die App die neuen Einträge einmal als Pop-up; Einstellungen › Neuigkeiten zeigt alle. Reine Fehlerbehebungen bekommen keinen Eintrag.
+
 **Google Play:** Vorbereitet in `docs/play-store/` (Anleitung, Datenschutzerklärung, Store-Texte und Formular-Antworten). `scripts/make-upload-key.sh` legt den Upload-Schlüssel an, `scripts/build-play-bundle.sh` baut das signierte `.aab`. Die Debug-APK (Zweig `apk`) und die Play-Version haben verschiedene Signaturen und lassen sich nicht überinstallieren.
 
 ## Wichtige Orte im Code
