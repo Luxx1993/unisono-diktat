@@ -2,7 +2,7 @@
 
 Stand: 20. Oktober 2026
 
-Diese Erklärung gilt für die Android-App **diktat** (Paket `app.diktat`). Sie beschreibt, welche Daten die App verarbeitet, wohin sie gehen und was du dagegen tun kannst. Kurz gesagt: **diktat hat keinen eigenen Server.** Ich bekomme weder deine Aufnahmen noch deine Texte noch deine Schlüssel zu sehen. Was du diktierst, geht direkt von deinem Handy an die KI-Anbieter, die du selbst einrichtest.
+Diese Erklärung gilt für die Android-App **diktat** (Paket `app.diktat`). Sie beschreibt, welche Daten die App verarbeitet, wohin sie gehen und was du dagegen tun kannst. Kurz gesagt: **diktat hat keinen eigenen Server.** Ich bekomme weder deine Aufnahmen noch deine Texte noch deine Schlüssel zu sehen. Die einzige Ausnahme ist das freiwillige Unisono-Konto (Abschnitt 5): Dort liegen deine Schlüssel nur verschlüsselt. Was du diktierst, geht direkt von deinem Handy an die KI-Anbieter, die du selbst einrichtest.
 
 ## 1. Wer verantwortlich ist
 
@@ -41,6 +41,8 @@ Es gibt **keine Werbung, keine Analyse- oder Absturz-Dienste und keine Weitergab
 Einstellungen, API-Schlüssel, eigene Wörter, Stile, der Diktat-Verlauf und die Statistik liegen im privaten Speicher der App. Andere Apps kommen nicht heran. Löschen kannst du alles in der App oder durch Entfernen der App.
 
 **Android-Sicherung:** Die Einstellungen **einschließlich der API-Schlüssel** können in die Android-Sicherung (Google-Konto) und beim Gerätewechsel mitgehen. Die Cloud-Sicherung läuft nur, wenn Android sie Ende-zu-Ende mit deiner Bildschirmsperre verschlüsseln kann. Der Verlauf und Audio gehören nicht dazu. Du kannst die Sicherung in den Android-Einstellungen ausschalten. Die App hat außerdem eine eigene Sicherung und Wiederherstellung in Dateiform.
+
+**Unisono-Konto (freiwillig):** Meldest du dich unter Einstellungen › Unisono-Konto an, verbindet sich die App mit dem Konto von Unisono (Supabase, Rechenzentrum Frankfurt). Dorthin gehen nur deine Anmeldung und, wenn du ein Sync-Passwort festlegst, deine API-Schlüssel, und zwar **auf dem Handy verschlüsselt**: Im Konto liegen nur verschlüsselte Daten, die ohne dein Sync-Passwort niemand lesen kann, auch der Betreiber nicht. Das Sync-Passwort verlässt das Handy nie. Aufnahmen, Texte, Verlauf, Wörterbuch und Stile gehen nicht ins Konto. Die Anmeldedaten auf dem Handy sind mit einem Schlüssel des Android-Keystores geschützt und gehören zu keiner Sicherung. Abmelden geht jederzeit auf derselben Seite.
 
 ## 6. Berechtigungen
 

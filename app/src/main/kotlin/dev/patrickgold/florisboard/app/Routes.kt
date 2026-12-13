@@ -47,6 +47,7 @@ import dev.patrickgold.florisboard.app.settings.advanced.OtherScreen
 import dev.patrickgold.florisboard.app.settings.advanced.RestoreScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateLanguagesScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateMappingsScreen
+import dev.patrickgold.florisboard.app.settings.dictate.AccountScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateNotesScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateAddProviderScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateProvidersScreen
@@ -133,6 +134,10 @@ object Routes {
         @Serializable
         @Deeplink("settings/dictate/notes")
         object DictateNotes
+
+        @Serializable
+        @Deeplink("settings/account")
+        object Account
 
         @Serializable
         @Deeplink("settings/dictate/floating-button")
@@ -231,6 +236,7 @@ object Routes {
             composableWithDeepLink(Settings.DictateStats::class) { DictateStatsScreen() }
             composableWithDeepLink(Settings.DictateHistory::class) { DictateHistoryScreen() }
             composableWithDeepLink(Settings.DictateNotes::class) { DictateNotesScreen() }
+            composableWithDeepLink(Settings.Account::class) { AccountScreen() }
             composableWithDeepLink(Settings.DictateFloatingButton::class) { DictateFloatingButtonScreen() }
             composableWithDeepLink(Settings.DictateFloatingButtonApps::class) { DictateFloatingButtonAppsScreen() }
             composableWithDeepLink(Settings.DictatePrompts::class) { navBackStack ->

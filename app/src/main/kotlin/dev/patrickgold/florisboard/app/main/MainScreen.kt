@@ -10,6 +10,8 @@
 
 package dev.patrickgold.florisboard.app.main
 
+import dev.patrickgold.florisboard.dictate.account.UnisonoAccount
+import androidx.compose.runtime.LaunchedEffect
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -105,6 +107,12 @@ fun MainScreen() {
         MainNavBar(selected = tab, onSelect = { tab = it })
     }
     WhatsNewOnUpdate()
+    // Unisono account: compare the API keys with the account each time the app opens (quietly; problems
+    // show on the account page).
+    LaunchedEffect(Unit) {
+        UnisonoAccount.load(context)
+        if (UnisonoAccount.state.value.signedIn) UnisonoAccount.refresh(context)
+    }
 }
 
 @Composable
