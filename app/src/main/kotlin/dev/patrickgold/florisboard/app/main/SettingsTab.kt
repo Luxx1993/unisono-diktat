@@ -57,6 +57,7 @@ import dev.patrickgold.florisboard.app.apptheme.LocalUnisono
 import dev.patrickgold.florisboard.app.apptheme.Unisono
 import dev.patrickgold.florisboard.app.settings.dictate.isOverlayServiceEnabled
 import dev.patrickgold.florisboard.dictate.DictateLanguages
+import dev.patrickgold.florisboard.dictate.account.UnisonoAccount
 import dev.patrickgold.florisboard.dictate.DictateRecordMode
 import dev.patrickgold.florisboard.dictate.importer.TranscribeShareActivity
 import dev.patrickgold.florisboard.dictate.provider.ProviderListing
@@ -200,8 +201,12 @@ internal fun SettingsTab() {
     UCard {
         UNavRow(
             title = stringRes(R.string.main__settings_languages),
-            subtitle = remember(languagesRaw) {
-                DictateLanguages.parseSelection(languagesRaw).joinToString(", ") { it.displayName() }
+            subtitle = stringRes(R.string.dictate__language_detect).let { detect ->
+                remember(languagesRaw, detect) {
+                    DictateLanguages.parseSelection(languagesRaw).joinToString(", ") {
+                        if (it.code == DictateLanguages.DETECT) detect else it.displayName()
+                    }
+                }
             },
             icon = UnisonoIcons.Globe,
             onClick = { navController.navigate(Routes.Settings.DictateLanguages) },
@@ -299,7 +304,15 @@ internal fun SettingsTab() {
     UGroupLabel(stringRes(R.string.main__settings_group_app))
     var showBackup by remember { mutableStateOf(false) }
     var showWhatsNew by remember { mutableStateOf(false) }
+    val account by UnisonoAccount.state.collectFlowAsState()
     UCard {
+        UNavRow(
+            title = stringRes(R.string.account__title),
+            subtitle = account.email ?: stringRes(R.string.account__menu_summary),
+            icon = UnisonoIcons.Cloud,
+            onClick = { navController.navigate(Routes.Settings.Account) },
+        )
+        UDivider()
         UNavRow(
             title = stringRes(R.string.settings__other__title),
             icon = UnisonoIcons.Gear,

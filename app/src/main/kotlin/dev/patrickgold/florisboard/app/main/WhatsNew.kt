@@ -50,6 +50,7 @@ internal object WhatsNew {
         WhatsNewEntry(2, R.string.whats_new__keyterms_title, R.string.whats_new__keyterms_text),
         WhatsNewEntry(3, R.string.whats_new__minutes_title, R.string.whats_new__minutes_text),
         WhatsNewEntry(4, R.string.whats_new__word_list_title, R.string.whats_new__word_list_text),
+        WhatsNewEntry(5, R.string.whats_new__account_title, R.string.whats_new__account_text),
     )
 
     val latestId: Int get() = entries.maxOf { it.id }

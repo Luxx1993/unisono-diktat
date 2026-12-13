@@ -130,6 +130,20 @@
         </service>
 
         <!-- Main App Activity -->
+        <!-- Unisono account: the browser comes back here after the Google sign-in (app.diktat://login). -->
+        <activity
+            android:name="dev.patrickgold.florisboard.dictate.account.AccountCallbackActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:launchMode="singleTask"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="app.diktat" android:host="login" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name="dev.patrickgold.florisboard.app.FlorisAppActivity"
             android:icon="@mipmap/app_icon"
