@@ -31,9 +31,20 @@ class DiktatWidgetsTest {
     @Test
     fun `narrow sizes fall back to the single key`() {
         assertEquals(Kind.KEY, DiktatWidgets.layoutFor(170, 80)) // 2x1
-        assertEquals(Kind.KEY, DiktatWidgets.layoutFor(110, 300))
+        assertEquals(Kind.TALL, DiktatWidgets.layoutFor(110, 300)) // 1x3: the keys over each other
         assertEquals(Kind.KEY, DiktatWidgets.layoutFor(80, 40))
-        assertEquals(Kind.SMALL, DiktatWidgets.layoutFor(170, 360)) // 2x4
+    }
+
+    @Test
+    fun `free sizes get a layout of their own`() {
+        assertEquals(Kind.TALL, DiktatWidgets.layoutFor(170, 360)) // 2x4
+        assertEquals(Kind.TALL, DiktatWidgets.layoutFor(170, 270)) // 2x3
+        assertEquals(Kind.LARGE, DiktatWidgets.layoutFor(260, 550)) // 3x6
+        assertEquals(Kind.STRIP, DiktatWidgets.layoutFor(550, 170)) // 6x2
+        assertEquals(Kind.GRID, DiktatWidgets.layoutFor(550, 360)) // 6x4
+        assertEquals(Kind.GRID, DiktatWidgets.layoutFor(740, 360)) // 8x4
+        assertEquals(Kind.ROW, DiktatWidgets.layoutFor(740, 80)) // 8x1
+        assertEquals(Kind.MEDIUM, DiktatWidgets.layoutFor(480, 170)) // 5x2, too narrow for the strip
     }
 
     @Test
@@ -53,7 +64,7 @@ class DiktatWidgetsTest {
         // a plain <View> spacer included.
         val allowed = setOf("LinearLayout", "FrameLayout", "ImageView", "TextView")
         val layouts = File("src/main/res/layout").listFiles { f -> f.name.startsWith("widget_diktat") }.orEmpty()
-        assertTrue(layouts.size >= 4)
+        assertTrue(layouts.size >= 7)
         layouts.forEach { file ->
             val tags = Regex("<([A-Za-z.]+)").findAll(file.readText()).map { it.groupValues[1] }.toSet()
             assertTrue(allowed.containsAll(tags), "${file.name}: ${tags - allowed}")

@@ -47,6 +47,12 @@ object DiktatWidgets {
         SMALL(130f, 100f),
         MEDIUM(250f, 100f),
         LARGE(250f, 260f),
+        /** Narrow and high (2x3, 2x4 …): the four keys over each other. */
+        TALL(110f, 260f),
+        /** Wide and low (6x2, 8x2 …): the four keys side by side, each with its line. */
+        STRIP(520f, 140f),
+        /** Wide and high (6x3, 6x4, 8x4 …): the four keys as a 2x2 grid of cards. */
+        GRID(520f, 220f),
     }
 
     /**
@@ -112,6 +118,9 @@ object DiktatWidgets {
             Kind.SMALL -> R.layout.widget_diktat_small
             Kind.MEDIUM -> R.layout.widget_diktat_medium
             Kind.LARGE -> R.layout.widget_diktat_large
+            Kind.TALL -> R.layout.widget_diktat_tall
+            Kind.STRIP -> R.layout.widget_diktat_strip
+            Kind.GRID -> R.layout.widget_diktat_grid
         }
         return RemoteViews(context.packageName, layout).apply {
             if (kind == Kind.KEY) {
@@ -125,7 +134,7 @@ object DiktatWidgets {
             )
             setOnClickPendingIntent(R.id.widget_file, activity(context, 2, TranscribeShareActivity.pickIntent(context)))
             setOnClickPendingIntent(R.id.widget_notes, activity(context, 3, notesIntent(context)))
-            // Only 4x1 and 4x4 have this key; a missing view is skipped.
+            // Not every layout has this key (2x2 and 4x2 do not); a missing view is skipped.
             setOnClickPendingIntent(R.id.widget_home, activity(context, 4, homeIntent(context)))
         }
     }
