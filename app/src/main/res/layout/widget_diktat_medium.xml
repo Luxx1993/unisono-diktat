@@ -1,41 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Unisono widget in the Unisono look: Diktat as the filled main key, Aufnahme and Datei as quiet cards.
-     Each opens one page of Unisono Desktop. -->
+<!-- 4x2: the name, then the three keys side by side, the symbol over the word. "Diktieren" is filled. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="10dp">
+    android:padding="12dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
-        android:layout_marginBottom="6dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginTop="2dp"
         android:fontFamily="@font/manrope_medium"
         android:singleLine="true"
-        android:text="@string/widget__unisono_name"
+        android:text="@string/widget__diktat_name"
         android:textColor="@color/widget_soft"
-        android:textSize="13sp" />
+        android:textSize="15sp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:minHeight="56dp"
+        android:layout_height="80dp"
         android:orientation="horizontal">
 
         <LinearLayout
-            android:id="@+id/widget_unisono_dictation"
+            android:id="@+id/widget_dictate"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:background="@drawable/widget_pill_ink"
-            android:contentDescription="@string/widget__unisono_dictation"
+            android:contentDescription="@string/widget__dictate"
             android:gravity="center"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingHorizontal="4dp">
 
             <ImageView
                 android:layout_width="20dp"
@@ -47,55 +49,26 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="6dp"
                 android:ellipsize="end"
                 android:fontFamily="@font/manrope_semibold"
                 android:singleLine="true"
-                android:text="@string/widget__unisono_dictation"
+                android:text="@string/widget__dictate"
                 android:textColor="@color/widget_on_action"
                 android:textSize="14sp" />
         </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/widget_unisono_record"
+            android:id="@+id/widget_file"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:background="@drawable/widget_card"
-            android:contentDescription="@string/widget__unisono_record"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_widget_record"
-                android:tint="@color/widget_ink" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:ellipsize="end"
-                android:fontFamily="@font/manrope_semibold"
-                android:singleLine="true"
-                android:text="@string/widget__unisono_record"
-                android:textColor="@color/widget_ink"
-                android:textSize="14sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/widget_unisono_file"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
             android:layout_marginStart="8dp"
-            android:layout_weight="1"
             android:background="@drawable/widget_card"
-            android:contentDescription="@string/widget__unisono_file"
+            android:contentDescription="@string/widget__file"
             android:gravity="center"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingHorizontal="4dp">
 
             <ImageView
                 android:layout_width="20dp"
@@ -107,11 +80,42 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="6dp"
                 android:ellipsize="end"
                 android:fontFamily="@font/manrope_semibold"
                 android:singleLine="true"
-                android:text="@string/widget__unisono_file"
+                android:text="@string/widget__file_short"
+                android:textColor="@color/widget_ink"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_notes"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/widget_card"
+            android:contentDescription="@string/widget__notes"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="4dp">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_dictate_note"
+                android:tint="@color/widget_ink" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:fontFamily="@font/manrope_semibold"
+                android:singleLine="true"
+                android:text="@string/widget__notes"
                 android:textColor="@color/widget_ink"
                 android:textSize="14sp" />
         </LinearLayout>

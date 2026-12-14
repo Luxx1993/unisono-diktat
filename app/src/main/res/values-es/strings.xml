@@ -947,14 +947,14 @@
 
     <!-- Widgets de la pantalla de inicio -->
     <string name="widget__diktat_description">Dicta una nota, transcribe un archivo o abre tus notas con un toque</string>
-    <string name="widget__unisono_description">Abre el dictado, la grabación in situ o la transcripción de archivos en Unisono Desktop</string>
     <string name="widget__dictate">Dictar</string>
     <string name="widget__file">Transcribir archivo</string>
     <string name="widget__notes">Notas</string>
-    <string name="widget__unisono_dictation">Dictado</string>
-    <string name="widget__unisono_record">Grabación</string>
-    <string name="widget__unisono_file">Archivo</string>
+    <string name="widget__file_short">Archivo</string>
+    <string name="widget__dictate_meta">Se guarda como nota y se copia</string>
+    <string name="widget__file_meta">Audio o vídeo</string>
+    <string name="widget__notes_meta">Todo lo que has dictado</string>
     <string name="widget__note_saved">Guardado como nota y copiado</string>
     <string name="whats_new__widgets_title">Widgets</string>
-    <string name="whats_new__widgets_text">Dos widgets para la pantalla de inicio: «diktat» dicta una nota, transcribe un archivo o abre tus notas. «Unisono» abre el dictado, la grabación o un archivo en Unisono Desktop. Mantén pulsada la pantalla de inicio › Widgets › diktat.</string>
+    <string name="whats_new__widgets_text">Un widget para la pantalla de inicio: dicta una nota, transcribe un archivo o abre tus notas. Su diseño se adapta al tamaño, desde una fila hasta tres teclas grandes. Mantén pulsada la pantalla de inicio › Widgets › diktat.</string>
 </resources>

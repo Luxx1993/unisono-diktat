@@ -1055,16 +1055,15 @@
 
     <!-- Home screen widgets -->
     <string name="widget__diktat_name" translatable="false">diktat</string>
-    <string name="widget__unisono_name" translatable="false">Unisono</string>
     <string name="widget__diktat_description">Dictate a note, transcribe a file and open your notes with one tap</string>
-    <string name="widget__unisono_description">Opens dictation, on-site recording or file transcription in Unisono Desktop</string>
     <string name="widget__dictate">Dictate</string>
     <string name="widget__file">Transcribe file</string>
     <string name="widget__notes">Notes</string>
-    <string name="widget__unisono_dictation">Dictation</string>
-    <string name="widget__unisono_record">Recording</string>
-    <string name="widget__unisono_file">File</string>
+    <string name="widget__file_short">File</string>
+    <string name="widget__dictate_meta">Saved as a note, also copied</string>
+    <string name="widget__file_meta">Audio or video</string>
+    <string name="widget__notes_meta">Everything you dictated</string>
     <string name="widget__note_saved">Saved as a note and copied</string>
     <string name="whats_new__widgets_title">Widgets</string>
-    <string name="whats_new__widgets_text">Two widgets for your home screen: \"diktat\" dictates a note, transcribes a file or opens your notes. \"Unisono\" opens dictation, recording or a file in Unisono Desktop. Long-press the home screen › Widgets › diktat.</string>
+    <string name="whats_new__widgets_text">A widget for your home screen: dictate a note, transcribe a file or open your notes. It changes its layout with its size, from one row to three large keys. Long-press the home screen › Widgets › diktat.</string>
 </resources>

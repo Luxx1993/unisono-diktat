@@ -16,31 +16,48 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
+import android.view.View
 import android.widget.RemoteViews
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisAppActivity
 import dev.patrickgold.florisboard.dictate.importer.TranscribeShareActivity
 
 /**
- * The two home screen widgets, chosen from the launcher's widget list.
+ * The home screen widget "diktat", chosen from the launcher's widget list.
  *
- * Both are plain buttons with nothing to refresh: every tap opens a screen, so there is no update period
- * and no state. A widget cannot record by itself (a broadcast from the home screen may not open the
- * microphone), so "Diktieren" opens [WidgetDictateActivity], which runs the voice popup in front of the
- * home screen and keeps the result as a note.
+ * Plain buttons with nothing to refresh: every tap opens a screen, so there is no update period and no
+ * state. A widget cannot record by itself (a broadcast from the home screen may not open the microphone),
+ * so "Diktieren" opens [WidgetDictateActivity], which runs the voice popup in front of the home screen and
+ * keeps the result as a note.
+ *
+ * Each size has its own layout, after the Unisono widget of the Claude app on the iPhone: one row (4x1),
+ * a big key with two small ones under it (2x2), three keys side by side (4x2) and three rows with a line
+ * on what each does (4x3 and up). All layouts use the same ids, so the click targets are set once.
  */
 object DiktatWidgets {
-    /** Unisono Desktop, the web app; its start page takes `?view=` (see `js/app.js` there). */
-    const val UNISONO_URL = "https://unisono-app-seven.vercel.app/"
+    /** The layouts, from the least room to the most. */
+    enum class Kind(val minWidthDp: Float, val minHeightDp: Float) {
+        /** Only "Diktieren": too narrow for the row with its two keys. */
+        KEY(110f, 40f),
+        ROW(250f, 40f),
+        SMALL(130f, 100f),
+        MEDIUM(250f, 100f),
+        LARGE(250f, 200f),
+    }
 
-    /** The pages the Unisono widget opens, as Unisono names its views. */
-    val UNISONO_VIEWS = listOf("dictation", "record", "start")
-
-    fun unisonoUri(view: String): Uri =
-        Uri.parse(UNISONO_URL).buildUpon()
-            .appendQueryParameter("source", "widget")
-            .appendQueryParameter("view", view)
-            .build()
+    /**
+     * The layout for a widget of [widthDp] x [heightDp], below Android 12, where the launcher reports the
+     * size and the app chooses. From Android 12 on the launcher picks by itself among [Kind.minWidthDp]
+     * and [Kind.minHeightDp] (the largest that fits), which comes to the same choice.
+     */
+    fun layoutFor(widthDp: Int, heightDp: Int): Kind {
+        if (widthDp <= 0 || heightDp <= 0) return Kind.ROW // not reported yet: the size it is placed at
+        val fits = Kind.entries.filter { widthDp >= it.minWidthDp && heightDp >= it.minHeightDp }
+        return fits.maxByOrNull { it.minWidthDp * it.minHeightDp } ?: Kind.KEY
+    }
 
     fun notesIntent(context: Context): Intent =
         Intent(Intent.ACTION_VIEW, Uri.parse("ui://florisboard/settings/dictate/notes"), context, FlorisAppActivity::class.java)
@@ -53,41 +70,51 @@ object DiktatWidgets {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+
+    internal fun views(context: Context, kind: Kind): RemoteViews {
+        val layout = when (kind) {
+            Kind.KEY, Kind.ROW -> R.layout.widget_diktat
+            Kind.SMALL -> R.layout.widget_diktat_small
+            Kind.MEDIUM -> R.layout.widget_diktat_medium
+            Kind.LARGE -> R.layout.widget_diktat_large
+        }
+        return RemoteViews(context.packageName, layout).apply {
+            if (kind == Kind.KEY) {
+                setViewVisibility(R.id.widget_file, View.GONE)
+                setViewVisibility(R.id.widget_notes, View.GONE)
+            }
+            setOnClickPendingIntent(
+                R.id.widget_dictate,
+                activity(context, 1, Intent(context, WidgetDictateActivity::class.java)),
+            )
+            setOnClickPendingIntent(R.id.widget_file, activity(context, 2, TranscribeShareActivity.pickIntent(context)))
+            setOnClickPendingIntent(R.id.widget_notes, activity(context, 3, notesIntent(context)))
+        }
+    }
 }
 
 /** "diktat": dictate a note, transcribe a file, open the notes. */
 class DiktatWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val views = RemoteViews(context.packageName, R.layout.widget_diktat).apply {
-            setOnClickPendingIntent(
-                R.id.widget_dictate,
-                DiktatWidgets.activity(context, 1, Intent(context, WidgetDictateActivity::class.java)),
-            )
-            setOnClickPendingIntent(
-                R.id.widget_file,
-                DiktatWidgets.activity(context, 2, TranscribeShareActivity.pickIntent(context)),
-            )
-            setOnClickPendingIntent(
-                R.id.widget_notes,
-                DiktatWidgets.activity(context, 3, DiktatWidgets.notesIntent(context)),
-            )
-        }
-        manager.updateAppWidget(ids, views)
+        ids.forEach { update(context, manager, it) }
     }
-}
 
-/** "Unisono": opens Diktat, Aufnahme or Datei of Unisono Desktop in the browser (or the installed web app). */
-class UnisonoWidgetProvider : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val keys = listOf(R.id.widget_unisono_dictation, R.id.widget_unisono_record, R.id.widget_unisono_file)
-        val views = RemoteViews(context.packageName, R.layout.widget_unisono).apply {
-            keys.zip(DiktatWidgets.UNISONO_VIEWS).forEachIndexed { i, (id, view) ->
-                setOnClickPendingIntent(
-                    id,
-                    DiktatWidgets.activity(context, 10 + i, Intent(Intent.ACTION_VIEW, DiktatWidgets.unisonoUri(view))),
-                )
-            }
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        update(context, manager, id)
+    }
+
+    private fun update(context: Context, manager: AppWidgetManager, id: Int) {
+        val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RemoteViews(DiktatWidgets.Kind.entries.associate { SizeF(it.minWidthDp, it.minHeightDp) to DiktatWidgets.views(context, it) })
+        } else {
+            val options = manager.getAppWidgetOptions(id)
+            // In portrait the widget is minWidth wide and maxHeight high.
+            val kind = DiktatWidgets.layoutFor(
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
+            )
+            DiktatWidgets.views(context, kind)
         }
-        manager.updateAppWidget(ids, views)
+        manager.updateAppWidget(id, views)
     }
 }

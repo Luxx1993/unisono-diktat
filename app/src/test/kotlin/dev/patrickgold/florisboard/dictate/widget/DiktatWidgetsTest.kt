@@ -1,0 +1,39 @@
+/*
+ * Copyright (C) 2026 Luxx1993
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ */
+
+package dev.patrickgold.florisboard.dictate.widget
+
+import dev.patrickgold.florisboard.dictate.widget.DiktatWidgets.Kind
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class DiktatWidgetsTest {
+    @Test
+    fun `usual phone sizes get their own layout`() {
+        assertEquals(Kind.ROW, DiktatWidgets.layoutFor(360, 80)) // 4x1
+        assertEquals(Kind.SMALL, DiktatWidgets.layoutFor(170, 170)) // 2x2
+        assertEquals(Kind.MEDIUM, DiktatWidgets.layoutFor(360, 170)) // 4x2
+        assertEquals(Kind.LARGE, DiktatWidgets.layoutFor(360, 260)) // 4x3
+        assertEquals(Kind.LARGE, DiktatWidgets.layoutFor(360, 360)) // 4x4
+    }
+
+    @Test
+    fun `narrow sizes fall back to the single key`() {
+        assertEquals(Kind.KEY, DiktatWidgets.layoutFor(170, 80)) // 2x1
+        assertEquals(Kind.KEY, DiktatWidgets.layoutFor(110, 300))
+        assertEquals(Kind.KEY, DiktatWidgets.layoutFor(80, 40))
+        assertEquals(Kind.SMALL, DiktatWidgets.layoutFor(170, 360)) // 2x4
+    }
+
+    @Test
+    fun `a size not reported yet keeps the row`() {
+        assertEquals(Kind.ROW, DiktatWidgets.layoutFor(0, 0))
+    }
+}

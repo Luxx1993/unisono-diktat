@@ -950,14 +950,14 @@
 
     <!-- Widgets auf dem Startbildschirm -->
     <string name="widget__diktat_description">Mit einem Tipp eine Notiz diktieren, eine Datei transkribieren oder die Notizen öffnen</string>
-    <string name="widget__unisono_description">Öffnet Diktat, Aufnahme vor Ort oder Datei transkribieren in Unisono Desktop</string>
     <string name="widget__dictate">Diktieren</string>
     <string name="widget__file">Datei transkribieren</string>
     <string name="widget__notes">Notizen</string>
-    <string name="widget__unisono_dictation">Diktat</string>
-    <string name="widget__unisono_record">Aufnahme</string>
-    <string name="widget__unisono_file">Datei</string>
+    <string name="widget__file_short">Datei</string>
+    <string name="widget__dictate_meta">Als Notiz, auch kopiert</string>
+    <string name="widget__file_meta">Audio oder Video</string>
+    <string name="widget__notes_meta">Alles Diktierte</string>
     <string name="widget__note_saved">Als Notiz gespeichert und kopiert</string>
     <string name="whats_new__widgets_title">Widgets</string>
-    <string name="whats_new__widgets_text">Zwei Widgets für den Startbildschirm: „diktat“ diktiert eine Notiz, transkribiert eine Datei oder öffnet die Notizen. „Unisono“ öffnet Diktat, Aufnahme oder Datei in Unisono Desktop. Startbildschirm lange drücken › Widgets › diktat.</string>
+    <string name="whats_new__widgets_text">Ein Widget für den Startbildschirm: eine Notiz diktieren, eine Datei transkribieren oder die Notizen öffnen. Es passt seinen Aufbau der Größe an, von einer Zeile bis zu drei großen Tasten. Startbildschirm lange drücken › Widgets › diktat.</string>
 </resources>
