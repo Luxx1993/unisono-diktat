@@ -865,6 +865,10 @@
     <string name="main__settings_transcribe">Trascrivi un file</string>
     <string name="main__settings_history">Cronologia</string>
     <string name="main__settings_voice_input">Input vocale</string>
+    <string name="main__settings_widget">Aggiungi widget</string>
+    <string name="main__settings_widget_on">Sulla schermata Home</string>
+    <string name="main__settings_widget_off">Detta dalla schermata Home</string>
+    <string name="main__settings_widget_manual">Tieni premuta la schermata Home › Widget › diktat</string>
     <string name="main__settings_voice_input_on">Il tasto microfono della tua tastiera</string>
     <string name="main__settings_voice_input_off">Disattivato · il tasto microfono della tua tastiera</string>
     <string name="main__settings_voice_input_dialog">Attiva {app_name} tra le tastiere su schermo. Molte tastiere, per esempio SwiftKey, passano all\'input vocale con il loro tasto microfono e dettano poi tramite {app_name}. La tua tastiera resta la stessa.</string>
@@ -952,4 +956,6 @@
     <string name="widget__note_saved">Salvato come nota e copiato</string>
     <string name="whats_new__widgets_title">Widget</string>
     <string name="whats_new__widgets_text">Un widget per la schermata Home: detta una nota, trascrivi un file o apri le tue note. La disposizione segue la dimensione, da una riga a tre tasti grandi. Tieni premuta la schermata Home › Widget › diktat.</string>
+    <string name="whats_new__widget_pin_title">Widget con un tocco</string>
+    <string name="whats_new__widget_pin_text">Impostazioni › Aggiungi widget mette il widget di diktat direttamente sulla schermata Home, senza passare dall\'elenco dei widget.</string>
 </resources>

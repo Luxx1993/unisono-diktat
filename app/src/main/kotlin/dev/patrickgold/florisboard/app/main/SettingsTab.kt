@@ -60,6 +60,7 @@ import dev.patrickgold.florisboard.dictate.DictateLanguages
 import dev.patrickgold.florisboard.dictate.account.UnisonoAccount
 import dev.patrickgold.florisboard.dictate.DictateRecordMode
 import dev.patrickgold.florisboard.dictate.importer.TranscribeShareActivity
+import dev.patrickgold.florisboard.dictate.widget.DiktatWidgets
 import dev.patrickgold.florisboard.dictate.provider.ProviderListing
 import dev.patrickgold.jetpref.datastore.model.collectAsState
 import kotlinx.coroutines.launch
@@ -141,12 +142,14 @@ internal fun SettingsTab() {
     // System state the user changes in Android's own settings, read again whenever the app comes back.
     var serviceEnabled by remember { mutableStateOf(isOverlayServiceEnabled(context)) }
     var voiceInputEnabled by remember { mutableStateOf(isVoiceInputEnabled(context)) }
+    var widgetPlaced by remember { mutableStateOf(DiktatWidgets.isPlaced(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 serviceEnabled = isOverlayServiceEnabled(context)
                 voiceInputEnabled = isVoiceInputEnabled(context)
+                widgetPlaced = DiktatWidgets.isPlaced(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -298,6 +301,16 @@ internal fun SettingsTab() {
             ),
             icon = UnisonoIcons.Keyboard,
             onClick = { showVoiceInput = true },
+        )
+        UDivider()
+        // Asks the launcher to place the widget; where it cannot, the toast names the way through its widget list.
+        UNavRow(
+            title = stringRes(R.string.main__settings_widget),
+            subtitle = stringRes(if (widgetPlaced) R.string.main__settings_widget_on else R.string.main__settings_widget_off),
+            icon = UnisonoIcons.Widget,
+            onClick = {
+                if (!DiktatWidgets.requestPin(context)) scope.launch { context.showLongToast(R.string.main__settings_widget_manual) }
+            },
         )
     }
 

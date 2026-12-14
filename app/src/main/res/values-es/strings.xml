@@ -870,6 +870,10 @@
     <string name="main__settings_transcribe">Transcribir un archivo</string>
     <string name="main__settings_history">Historial</string>
     <string name="main__settings_voice_input">Entrada de voz</string>
+    <string name="main__settings_widget">Añadir widget</string>
+    <string name="main__settings_widget_on">En la pantalla de inicio</string>
+    <string name="main__settings_widget_off">Dicta desde la pantalla de inicio</string>
+    <string name="main__settings_widget_manual">Mantén pulsada la pantalla de inicio › Widgets › diktat</string>
     <string name="main__settings_voice_input_on">La tecla de micrófono de tu teclado</string>
     <string name="main__settings_voice_input_off">Desactivada · la tecla de micrófono de tu teclado</string>
     <string name="main__settings_voice_input_dialog">Activa {app_name} en los teclados en pantalla. Muchos teclados, como SwiftKey, cambian a la entrada de voz con su tecla de micrófono y dictan entonces con {app_name}. Tu teclado sigue siendo el mismo.</string>
@@ -957,4 +961,6 @@
     <string name="widget__note_saved">Guardado como nota y copiado</string>
     <string name="whats_new__widgets_title">Widgets</string>
     <string name="whats_new__widgets_text">Un widget para la pantalla de inicio: dicta una nota, transcribe un archivo o abre tus notas. Su diseño se adapta al tamaño, desde una fila hasta tres teclas grandes. Mantén pulsada la pantalla de inicio › Widgets › diktat.</string>
+    <string name="whats_new__widget_pin_title">Widget con un toque</string>
+    <string name="whats_new__widget_pin_text">Ajustes › Añadir widget coloca el widget de diktat directamente en la pantalla de inicio, sin pasar por la lista de widgets.</string>
 </resources>

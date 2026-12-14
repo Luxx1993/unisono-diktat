@@ -41,6 +41,7 @@ object UnisonoIcons {
     val Archive: ImageVector by lazy { icon("Archive", "M4 7h16v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z", "M3 4h18v3H3zM10 11h4") }
     val Note: ImageVector by lazy { icon("Note", "M5 4h14v11l-5 5H5z", "M14 20v-5h5", "M8 9h8M8 13h4") }
     val Download: ImageVector by lazy { icon("Download", "M12 4v11M7 10l5 5 5-5", "M5 19h14") }
+    val Widget: ImageVector by lazy { icon("Widget", "M5.5 4h4 a1.5 1.5 0 0 1 1.5 1.5v4 a1.5 1.5 0 0 1 -1.5 1.5h-4 a1.5 1.5 0 0 1 -1.5 -1.5v-4 a1.5 1.5 0 0 1 1.5 -1.5z", "M14.5 4h4 a1.5 1.5 0 0 1 1.5 1.5v4 a1.5 1.5 0 0 1 -1.5 1.5h-4 a1.5 1.5 0 0 1 -1.5 -1.5v-4 a1.5 1.5 0 0 1 1.5 -1.5z", "M5.5 13h13 a1.5 1.5 0 0 1 1.5 1.5v4 a1.5 1.5 0 0 1 -1.5 1.5h-13 a1.5 1.5 0 0 1 -1.5 -1.5v-4 a1.5 1.5 0 0 1 1.5 -1.5z") }
     val Clock: ImageVector by lazy { icon("Clock", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z", "M12 7v5l3 2") }
 
     private fun icon(name: String, vararg paths: String, stroke: Float = 1.6f): ImageVector =

@@ -978,6 +978,10 @@
     <string name="main__settings_transcribe">Transcribe a file</string>
     <string name="main__settings_history">History</string>
     <string name="main__settings_voice_input">Voice input</string>
+    <string name="main__settings_widget">Add widget</string>
+    <string name="main__settings_widget_on">On your home screen</string>
+    <string name="main__settings_widget_off">Dictate from your home screen</string>
+    <string name="main__settings_widget_manual">Long-press the home screen › Widgets › diktat</string>
     <string name="main__settings_voice_input_on">Your keyboard\'s microphone key</string>
     <string name="main__settings_voice_input_off">Off · your keyboard\'s microphone key</string>
     <string name="main__settings_voice_input_dialog">Switch on {app_name} under on-screen keyboards. Many keyboards, SwiftKey for one, switch to the voice input with their microphone key and then dictate through {app_name}. Your keyboard stays as it is.</string>
@@ -1066,4 +1070,6 @@
     <string name="widget__note_saved">Saved as a note and copied</string>
     <string name="whats_new__widgets_title">Widgets</string>
     <string name="whats_new__widgets_text">A widget for your home screen: dictate a note, transcribe a file or open your notes. It changes its layout with its size, from one row to three large keys. Long-press the home screen › Widgets › diktat.</string>
+    <string name="whats_new__widget_pin_title">Widget with one tap</string>
+    <string name="whats_new__widget_pin_text">Settings › Add widget puts the diktat widget straight on your home screen, without the widget list.</string>
 </resources>

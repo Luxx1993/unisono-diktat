@@ -13,6 +13,7 @@ package dev.patrickgold.florisboard.dictate.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -57,6 +58,22 @@ object DiktatWidgets {
         if (widthDp <= 0 || heightDp <= 0) return Kind.ROW // not reported yet: the size it is placed at
         val fits = Kind.entries.filter { widthDp >= it.minWidthDp && heightDp >= it.minHeightDp }
         return fits.maxByOrNull { it.minWidthDp * it.minHeightDp } ?: Kind.KEY
+    }
+
+    private fun component(context: Context) = ComponentName(context, DiktatWidgetProvider::class.java)
+
+    /** Whether the widget is on the home screen at least once. */
+    fun isPlaced(context: Context): Boolean =
+        runCatching { AppWidgetManager.getInstance(context).getAppWidgetIds(component(context)).isNotEmpty() }.getOrDefault(false)
+
+    /**
+     * Asks the launcher to place the widget ("Widget hinzufügen" in the settings). The launcher shows its own
+     * dialog; false when it cannot pin widgets, then the way through the widget list is the only one.
+     */
+    fun requestPin(context: Context): Boolean {
+        val manager = AppWidgetManager.getInstance(context) ?: return false
+        if (!manager.isRequestPinAppWidgetSupported) return false
+        return runCatching { manager.requestPinAppWidget(component(context), null, null) }.getOrDefault(false)
     }
 
     fun notesIntent(context: Context): Intent =

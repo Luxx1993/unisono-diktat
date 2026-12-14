@@ -873,6 +873,10 @@
     <string name="main__settings_transcribe">Datei transkribieren</string>
     <string name="main__settings_history">Verlauf</string>
     <string name="main__settings_voice_input">Spracheingabe</string>
+    <string name="main__settings_widget">Widget hinzufügen</string>
+    <string name="main__settings_widget_on">Liegt auf dem Startbildschirm</string>
+    <string name="main__settings_widget_off">Diktieren vom Startbildschirm</string>
+    <string name="main__settings_widget_manual">Startbildschirm lange drücken › Widgets › diktat</string>
     <string name="main__settings_voice_input_on">Mikrofon-Taste deiner Tastatur</string>
     <string name="main__settings_voice_input_off">Aus · Mikrofon-Taste deiner Tastatur</string>
     <string name="main__settings_voice_input_dialog">Schalte {app_name} unter „Bildschirmtastatur“ ein. Viele Tastaturen, zum Beispiel SwiftKey, schalten mit ihrer Mikrofon-Taste auf die Spracheingabe um und diktieren dann über {app_name}. Deine Tastatur bleibt, wie sie ist.</string>
@@ -960,4 +964,6 @@
     <string name="widget__note_saved">Als Notiz gespeichert und kopiert</string>
     <string name="whats_new__widgets_title">Widgets</string>
     <string name="whats_new__widgets_text">Ein Widget für den Startbildschirm: eine Notiz diktieren, eine Datei transkribieren oder die Notizen öffnen. Es passt seinen Aufbau der Größe an, von einer Zeile bis zu drei großen Tasten. Startbildschirm lange drücken › Widgets › diktat.</string>
+    <string name="whats_new__widget_pin_title">Widget mit einem Tipp</string>
+    <string name="whats_new__widget_pin_text">Einstellungen › Widget hinzufügen legt das diktat-Widget direkt auf den Startbildschirm, ohne Umweg über die Widget-Liste.</string>
 </resources>
