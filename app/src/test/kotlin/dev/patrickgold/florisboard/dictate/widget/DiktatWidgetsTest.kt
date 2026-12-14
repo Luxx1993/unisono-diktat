@@ -35,5 +35,11 @@ class DiktatWidgetsTest {
     @Test
     fun `a size not reported yet keeps the row`() {
         assertEquals(Kind.ROW, DiktatWidgets.layoutFor(0, 0))
+        assertEquals(Kind.LARGE, DiktatWidgets.layoutFor(0, 0, Kind.LARGE))
+    }
+
+    @Test
+    fun `each entry of the widget list starts with its own layout`() {
+        assertEquals(listOf(Kind.ROW, Kind.SMALL, Kind.MEDIUM, Kind.LARGE), DiktatWidgets.Entry.entries.map { it.kind })
     }
 }

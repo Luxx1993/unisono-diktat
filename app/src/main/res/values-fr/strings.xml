@@ -873,6 +873,11 @@
     <string name="main__settings_widget_on">Sur l\'écran d\'accueil</string>
     <string name="main__settings_widget_off">Dicter depuis l\'écran d\'accueil</string>
     <string name="main__settings_widget_manual">Appui long sur l\'écran d\'accueil › Widgets › diktat</string>
+    <string name="main__settings_widget_size">Quelle taille ?</string>
+    <string name="main__settings_widget_row">Une ligne</string>
+    <string name="main__settings_widget_small">Grande touche, deux petites</string>
+    <string name="main__settings_widget_medium">Trois touches côte à côte</string>
+    <string name="main__settings_widget_large">Trois lignes avec une explication</string>
     <string name="main__settings_voice_input_on">La touche micro de votre clavier</string>
     <string name="main__settings_voice_input_off">Désactivée · la touche micro de votre clavier</string>
     <string name="main__settings_voice_input_dialog">Activez {app_name} parmi les claviers à l\'écran. De nombreux claviers, SwiftKey par exemple, passent à la saisie vocale avec leur touche micro et dictent alors via {app_name}. Votre clavier reste le même.</string>

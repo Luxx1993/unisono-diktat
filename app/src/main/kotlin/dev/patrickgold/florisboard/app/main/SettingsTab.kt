@@ -268,6 +268,7 @@ internal fun SettingsTab() {
 
     UGroupLabel(stringRes(R.string.main__settings_group_more))
     var showVoiceInput by remember { mutableStateOf(false) }
+    var showWidgetSizes by remember { mutableStateOf(false) }
     UCard {
         UNavRow(
             title = stringRes(R.string.dictate__stats_title),
@@ -308,10 +309,38 @@ internal fun SettingsTab() {
             title = stringRes(R.string.main__settings_widget),
             subtitle = stringRes(if (widgetPlaced) R.string.main__settings_widget_on else R.string.main__settings_widget_off),
             icon = UnisonoIcons.Widget,
-            onClick = {
-                if (!DiktatWidgets.requestPin(context)) scope.launch { context.showLongToast(R.string.main__settings_widget_manual) }
-            },
+            onClick = { showWidgetSizes = true },
         )
+    }
+
+    // The four sizes, as the launcher's widget list offers them; the launcher then asks to place the one picked.
+    if (showWidgetSizes) {
+        UDialog(
+            title = stringRes(R.string.main__settings_widget_size),
+            doneLabel = stringRes(R.string.action__cancel),
+            onDismiss = { showWidgetSizes = false },
+        ) {
+            DiktatWidgets.Entry.entries.forEachIndexed { i, entry ->
+                if (i > 0) UDivider()
+                UNavRow(
+                    title = stringRes(entry.label),
+                    subtitle = stringRes(
+                        when (entry) {
+                            DiktatWidgets.Entry.ROW -> R.string.main__settings_widget_row
+                            DiktatWidgets.Entry.SMALL -> R.string.main__settings_widget_small
+                            DiktatWidgets.Entry.MEDIUM -> R.string.main__settings_widget_medium
+                            DiktatWidgets.Entry.LARGE -> R.string.main__settings_widget_large
+                        },
+                    ),
+                    onClick = {
+                        showWidgetSizes = false
+                        if (!DiktatWidgets.requestPin(context, entry)) {
+                            scope.launch { context.showLongToast(R.string.main__settings_widget_manual) }
+                        }
+                    },
+                )
+            }
+        }
     }
 
     UGroupLabel(stringRes(R.string.main__settings_group_app))

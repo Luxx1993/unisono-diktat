@@ -54,26 +54,40 @@ object DiktatWidgets {
      * size and the app chooses. From Android 12 on the launcher picks by itself among [Kind.minWidthDp]
      * and [Kind.minHeightDp] (the largest that fits), which comes to the same choice.
      */
-    fun layoutFor(widthDp: Int, heightDp: Int): Kind {
-        if (widthDp <= 0 || heightDp <= 0) return Kind.ROW // not reported yet: the size it is placed at
+    fun layoutFor(widthDp: Int, heightDp: Int, placed: Kind = Kind.ROW): Kind {
+        if (widthDp <= 0 || heightDp <= 0) return placed // not reported yet: the size it is placed at
         val fits = Kind.entries.filter { widthDp >= it.minWidthDp && heightDp >= it.minHeightDp }
         return fits.maxByOrNull { it.minWidthDp * it.minHeightDp } ?: Kind.KEY
     }
 
-    private fun component(context: Context) = ComponentName(context, DiktatWidgetProvider::class.java)
+    /**
+     * The four entries of the launcher's widget list, as the iPhone widget offers its sizes: each starts at its
+     * own size and layout, and every one can still be resized and then changes its layout like the others.
+     * [ROW] keeps the class the first version had, so widgets already placed stay.
+     */
+    enum class Entry(val provider: Class<out DiktatWidgetBase>, val kind: Kind, val label: Int) {
+        ROW(DiktatWidgetProvider::class.java, Kind.ROW, R.string.widget__diktat_row),
+        SMALL(DiktatWidgetSmallProvider::class.java, Kind.SMALL, R.string.widget__diktat_small),
+        MEDIUM(DiktatWidgetMediumProvider::class.java, Kind.MEDIUM, R.string.widget__diktat_medium),
+        LARGE(DiktatWidgetLargeProvider::class.java, Kind.LARGE, R.string.widget__diktat_large),
+    }
 
-    /** Whether the widget is on the home screen at least once. */
-    fun isPlaced(context: Context): Boolean =
-        runCatching { AppWidgetManager.getInstance(context).getAppWidgetIds(component(context)).isNotEmpty() }.getOrDefault(false)
+    private fun component(context: Context, entry: Entry) = ComponentName(context, entry.provider)
+
+    /** Whether the widget is on the home screen at least once, in any size. */
+    fun isPlaced(context: Context): Boolean = runCatching {
+        val manager = AppWidgetManager.getInstance(context)
+        Entry.entries.any { manager.getAppWidgetIds(component(context, it)).isNotEmpty() }
+    }.getOrDefault(false)
 
     /**
      * Asks the launcher to place the widget ("Widget hinzufügen" in the settings). The launcher shows its own
      * dialog; false when it cannot pin widgets, then the way through the widget list is the only one.
      */
-    fun requestPin(context: Context): Boolean {
+    fun requestPin(context: Context, entry: Entry): Boolean {
         val manager = AppWidgetManager.getInstance(context) ?: return false
         if (!manager.isRequestPinAppWidgetSupported) return false
-        return runCatching { manager.requestPinAppWidget(component(context), null, null) }.getOrDefault(false)
+        return runCatching { manager.requestPinAppWidget(component(context, entry), null, null) }.getOrDefault(false)
     }
 
     fun notesIntent(context: Context): Intent =
@@ -110,8 +124,11 @@ object DiktatWidgets {
     }
 }
 
-/** "diktat": dictate a note, transcribe a file, open the notes. */
-class DiktatWidgetProvider : AppWidgetProvider() {
+/**
+ * The widget "diktat": dictate a note, transcribe a file, open the notes. One class per entry of the widget
+ * list (see [DiktatWidgets.Entry]); they differ only in the size and layout they start with.
+ */
+abstract class DiktatWidgetBase(private val placed: DiktatWidgets.Kind) : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { update(context, manager, it) }
     }
@@ -129,9 +146,22 @@ class DiktatWidgetProvider : AppWidgetProvider() {
             val kind = DiktatWidgets.layoutFor(
                 options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
                 options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
+                placed,
             )
             DiktatWidgets.views(context, kind)
         }
         manager.updateAppWidget(id, views)
     }
 }
+
+/** 4x1: one row. */
+class DiktatWidgetProvider : DiktatWidgetBase(DiktatWidgets.Kind.ROW)
+
+/** 2x2: the big key, two small ones under it. */
+class DiktatWidgetSmallProvider : DiktatWidgetBase(DiktatWidgets.Kind.SMALL)
+
+/** 4x2: three keys side by side. */
+class DiktatWidgetMediumProvider : DiktatWidgetBase(DiktatWidgets.Kind.MEDIUM)
+
+/** 4x3: three rows with a line on what each does. */
+class DiktatWidgetLargeProvider : DiktatWidgetBase(DiktatWidgets.Kind.LARGE)
