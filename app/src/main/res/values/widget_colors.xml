@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen widgets in the Unisono look (app/apptheme/Unisono.kt, css/tokens.css of Unisono Desktop):
+     paper and ink, flipped in dark mode (values-night). The one filled key is the main action, as in the app. -->
+<resources>
+    <color name="widget_canvas">#F4F1EC</color>
+    <!-- Stone, a step deeper than the app's sunken tone so a key stands off the paper. -->
+    <color name="widget_raised">#E2DBD1</color>
+    <color name="widget_border">#291F1C1A</color>
+    <color name="widget_ink">#1F1C1A</color>
+    <color name="widget_soft">#5E5852</color>
+    <color name="widget_action">#1F1C1A</color>
+    <color name="widget_on_action">#F4F1EC</color>
+</resources>

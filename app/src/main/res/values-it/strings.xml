@@ -939,4 +939,17 @@
     <string name="account__problem_other">Qualcosa è andato storto. Riprova.</string>
     <string name="whats_new__account_title">Account Unisono</string>
     <string name="whats_new__account_text">Accedi in Impostazioni › Account Unisono. Le tue chiavi API vengono conservate cifrate nell\'account e arrivano su ogni dispositivo, anche in Unisono per desktop. diktat chiede la password di sincronizzazione una sola volta.</string>
+
+    <!-- Widget della schermata Home -->
+    <string name="widget__diktat_description">Detta una nota, trascrivi un file o apri le tue note con un tocco</string>
+    <string name="widget__unisono_description">Apre la dettatura, la registrazione sul posto o la trascrizione di file in Unisono Desktop</string>
+    <string name="widget__dictate">Detta</string>
+    <string name="widget__file">Trascrivi file</string>
+    <string name="widget__notes">Note</string>
+    <string name="widget__unisono_dictation">Dettatura</string>
+    <string name="widget__unisono_record">Registrazione</string>
+    <string name="widget__unisono_file">File</string>
+    <string name="widget__note_saved">Salvato come nota e copiato</string>
+    <string name="whats_new__widgets_title">Widget</string>
+    <string name="whats_new__widgets_text">Due widget per la schermata Home: «diktat» detta una nota, trascrive un file o apre le tue note. «Unisono» apre la dettatura, la registrazione o un file in Unisono Desktop. Tieni premuta la schermata Home › Widget › diktat.</string>
 </resources>

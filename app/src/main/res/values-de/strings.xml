@@ -947,4 +947,17 @@
     <string name="account__problem_other">Etwas ist schiefgegangen. Bitte noch einmal versuchen.</string>
     <string name="whats_new__account_title">Unisono-Konto</string>
     <string name="whats_new__account_text">Melde dich unter Einstellungen › Unisono-Konto an. Deine API-Keys liegen dann verschlüsselt im Konto und kommen auf jedes Gerät, auch in Unisono am Desktop. Das Sync-Passwort fragt diktat nur einmal ab.</string>
+
+    <!-- Widgets auf dem Startbildschirm -->
+    <string name="widget__diktat_description">Mit einem Tipp eine Notiz diktieren, eine Datei transkribieren oder die Notizen öffnen</string>
+    <string name="widget__unisono_description">Öffnet Diktat, Aufnahme vor Ort oder Datei transkribieren in Unisono Desktop</string>
+    <string name="widget__dictate">Diktieren</string>
+    <string name="widget__file">Datei transkribieren</string>
+    <string name="widget__notes">Notizen</string>
+    <string name="widget__unisono_dictation">Diktat</string>
+    <string name="widget__unisono_record">Aufnahme</string>
+    <string name="widget__unisono_file">Datei</string>
+    <string name="widget__note_saved">Als Notiz gespeichert und kopiert</string>
+    <string name="whats_new__widgets_title">Widgets</string>
+    <string name="whats_new__widgets_text">Zwei Widgets für den Startbildschirm: „diktat“ diktiert eine Notiz, transkribiert eine Datei oder öffnet die Notizen. „Unisono“ öffnet Diktat, Aufnahme oder Datei in Unisono Desktop. Startbildschirm lange drücken › Widgets › diktat.</string>
 </resources>
