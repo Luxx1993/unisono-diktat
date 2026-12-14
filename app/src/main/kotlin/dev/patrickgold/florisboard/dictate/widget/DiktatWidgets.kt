@@ -41,8 +41,10 @@ import dev.patrickgold.florisboard.dictate.importer.TranscribeShareActivity
 object DiktatWidgets {
     /** The layouts, from the least room to the most. */
     enum class Kind(val minWidthDp: Float, val minHeightDp: Float) {
-        /** Only "Diktieren": too narrow for the row with its two keys. */
+        /** Only "Diktieren" (2x1): too narrow for four keys. */
         KEY(110f, 40f),
+        /** A row too narrow for the word "Diktieren" beside three keys: the four keys as symbols. */
+        COMPACT(200f, 40f),
         ROW(300f, 40f),
         SMALL(130f, 100f),
         MEDIUM(250f, 100f),
@@ -115,6 +117,7 @@ object DiktatWidgets {
     internal fun views(context: Context, kind: Kind): RemoteViews {
         val layout = when (kind) {
             Kind.KEY, Kind.ROW -> R.layout.widget_diktat
+            Kind.COMPACT -> R.layout.widget_diktat_compact
             Kind.SMALL -> R.layout.widget_diktat_small
             Kind.MEDIUM -> R.layout.widget_diktat_medium
             Kind.LARGE -> R.layout.widget_diktat_large

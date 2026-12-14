@@ -24,7 +24,8 @@ class DiktatWidgetsTest {
         assertEquals(Kind.MEDIUM, DiktatWidgets.layoutFor(360, 170)) // 4x2
         assertEquals(Kind.MEDIUM, DiktatWidgets.layoutFor(360, 250)) // 4x3
         assertEquals(Kind.MEDIUM, DiktatWidgets.layoutFor(260, 170))
-        assertEquals(Kind.KEY, DiktatWidgets.layoutFor(280, 80)) // too narrow for the row with four keys
+        assertEquals(Kind.COMPACT, DiktatWidgets.layoutFor(280, 80)) // a small 4x1: four keys as symbols
+        assertEquals(Kind.COMPACT, DiktatWidgets.layoutFor(220, 80))
         assertEquals(Kind.LARGE, DiktatWidgets.layoutFor(360, 360)) // 4x4
     }
 
@@ -64,7 +65,7 @@ class DiktatWidgetsTest {
         // a plain <View> spacer included.
         val allowed = setOf("LinearLayout", "FrameLayout", "ImageView", "TextView")
         val layouts = File("src/main/res/layout").listFiles { f -> f.name.startsWith("widget_diktat") }.orEmpty()
-        assertTrue(layouts.size >= 7)
+        assertTrue(layouts.size >= 8)
         layouts.forEach { file ->
             val tags = Regex("<([A-Za-z.]+)").findAll(file.readText()).map { it.groupValues[1] }.toSet()
             assertTrue(allowed.containsAll(tags), "${file.name}: ${tags - allowed}")
