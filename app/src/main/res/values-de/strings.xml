@@ -873,6 +873,15 @@
     <string name="main__settings_transcribe">Datei transkribieren</string>
     <string name="main__settings_history">Verlauf</string>
     <string name="main__settings_voice_input">Spracheingabe</string>
+    <string name="main__settings_widget">Widget hinzufügen</string>
+    <string name="main__settings_widget_on">Liegt auf dem Startbildschirm</string>
+    <string name="main__settings_widget_off">Diktieren vom Startbildschirm</string>
+    <string name="main__settings_widget_manual">Startbildschirm lange drücken › Widgets › diktat</string>
+    <string name="main__settings_widget_size">Welche Größe?</string>
+    <string name="main__settings_widget_row">Eine Zeile mit vier Tasten</string>
+    <string name="main__settings_widget_small">Große Taste, zwei kleine</string>
+    <string name="main__settings_widget_medium">Drei Tasten nebeneinander</string>
+    <string name="main__settings_widget_large">Vier Zeilen mit Erklärung</string>
     <string name="main__settings_voice_input_on">Mikrofon-Taste deiner Tastatur</string>
     <string name="main__settings_voice_input_off">Aus · Mikrofon-Taste deiner Tastatur</string>
     <string name="main__settings_voice_input_dialog">Schalte {app_name} unter „Bildschirmtastatur“ ein. Viele Tastaturen, zum Beispiel SwiftKey, schalten mit ihrer Mikrofon-Taste auf die Spracheingabe um und diktieren dann über {app_name}. Deine Tastatur bleibt, wie sie ist.</string>
@@ -947,4 +956,22 @@
     <string name="account__problem_other">Etwas ist schiefgegangen. Bitte noch einmal versuchen.</string>
     <string name="whats_new__account_title">Unisono-Konto</string>
     <string name="whats_new__account_text">Melde dich unter Einstellungen › Unisono-Konto an. Deine API-Keys liegen dann verschlüsselt im Konto und kommen auf jedes Gerät, auch in Unisono am Desktop. Das Sync-Passwort fragt diktat nur einmal ab.</string>
+
+    <!-- Widgets auf dem Startbildschirm -->
+    <string name="widget__diktat_description">Mit einem Tipp eine Notiz diktieren, eine Datei transkribieren oder die Notizen öffnen</string>
+    <string name="widget__dictate">Diktieren</string>
+    <string name="widget__file">Datei transkribieren</string>
+    <string name="widget__notes">Notizen</string>
+    <string name="widget__file_short">Datei</string>
+    <string name="widget__dictate_meta">Als Notiz, auch kopiert</string>
+    <string name="widget__file_meta">Audio oder Video</string>
+    <string name="widget__notes_meta">Alles Diktierte</string>
+    <string name="widget__home_short">Start</string>
+    <string name="widget__home">Startseite</string>
+    <string name="widget__home_meta">Alle Bereiche der App</string>
+    <string name="widget__note_saved">Als Notiz gespeichert und kopiert</string>
+    <string name="whats_new__widgets_title">Widgets</string>
+    <string name="whats_new__widgets_text">Ein Widget für den Startbildschirm: eine Notiz diktieren, eine Datei transkribieren oder die Notizen öffnen. Es passt seinen Aufbau der Größe an, von einer Zeile bis zu vier großen Tasten. Startbildschirm lange drücken › Widgets › diktat, in vier Größen.</string>
+    <string name="whats_new__widget_pin_title">Widget mit einem Tipp</string>
+    <string name="whats_new__widget_pin_text">Einstellungen › Widget hinzufügen legt das diktat-Widget direkt auf den Startbildschirm, ohne Umweg über die Widget-Liste.</string>
 </resources>

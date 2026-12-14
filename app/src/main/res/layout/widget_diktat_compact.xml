@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A row too narrow for "Diktieren" with its word (a small 4x1): the four keys as equal symbols, "Diktieren" filled. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="10dp">
+
+    <ImageView
+        android:id="@+id/widget_dictate"
+        android:layout_width="0dp"
+        android:layout_height="52dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_pill_ink"
+        android:contentDescription="@string/widget__dictate"
+        android:padding="15dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_dictate_overlay_mic"
+        android:tint="@color/widget_on_action" />
+
+    <ImageView
+        android:id="@+id/widget_file"
+        android:layout_width="0dp"
+        android:layout_height="52dp"
+        android:layout_weight="1"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/widget_card"
+        android:contentDescription="@string/widget__file"
+        android:padding="15dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_dictate_audio_file"
+        android:tint="@color/widget_ink" />
+
+    <ImageView
+        android:id="@+id/widget_notes"
+        android:layout_width="0dp"
+        android:layout_height="52dp"
+        android:layout_weight="1"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/widget_card"
+        android:contentDescription="@string/widget__notes"
+        android:padding="15dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_dictate_note"
+        android:tint="@color/widget_ink" />
+
+    <ImageView
+        android:id="@+id/widget_home"
+        android:layout_width="0dp"
+        android:layout_height="52dp"
+        android:layout_weight="1"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/widget_card"
+        android:contentDescription="@string/widget__home"
+        android:padding="15dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_home"
+        android:tint="@color/widget_ink" />
+</LinearLayout>

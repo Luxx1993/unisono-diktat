@@ -865,6 +865,15 @@
     <string name="main__settings_transcribe">Trascrivi un file</string>
     <string name="main__settings_history">Cronologia</string>
     <string name="main__settings_voice_input">Input vocale</string>
+    <string name="main__settings_widget">Aggiungi widget</string>
+    <string name="main__settings_widget_on">Sulla schermata Home</string>
+    <string name="main__settings_widget_off">Detta dalla schermata Home</string>
+    <string name="main__settings_widget_manual">Tieni premuta la schermata Home › Widget › diktat</string>
+    <string name="main__settings_widget_size">Quale dimensione?</string>
+    <string name="main__settings_widget_row">Una riga con quattro tasti</string>
+    <string name="main__settings_widget_small">Tasto grande, due piccoli</string>
+    <string name="main__settings_widget_medium">Tre tasti affiancati</string>
+    <string name="main__settings_widget_large">Quattro righe con una spiegazione</string>
     <string name="main__settings_voice_input_on">Il tasto microfono della tua tastiera</string>
     <string name="main__settings_voice_input_off">Disattivato · il tasto microfono della tua tastiera</string>
     <string name="main__settings_voice_input_dialog">Attiva {app_name} tra le tastiere su schermo. Molte tastiere, per esempio SwiftKey, passano all\'input vocale con il loro tasto microfono e dettano poi tramite {app_name}. La tua tastiera resta la stessa.</string>
@@ -939,4 +948,22 @@
     <string name="account__problem_other">Qualcosa è andato storto. Riprova.</string>
     <string name="whats_new__account_title">Account Unisono</string>
     <string name="whats_new__account_text">Accedi in Impostazioni › Account Unisono. Le tue chiavi API vengono conservate cifrate nell\'account e arrivano su ogni dispositivo, anche in Unisono per desktop. diktat chiede la password di sincronizzazione una sola volta.</string>
+
+    <!-- Widget della schermata Home -->
+    <string name="widget__diktat_description">Detta una nota, trascrivi un file o apri le tue note con un tocco</string>
+    <string name="widget__dictate">Detta</string>
+    <string name="widget__file">Trascrivi file</string>
+    <string name="widget__notes">Note</string>
+    <string name="widget__file_short">File</string>
+    <string name="widget__dictate_meta">Salvato come nota, anche copiato</string>
+    <string name="widget__file_meta">Audio o video</string>
+    <string name="widget__notes_meta">Tutto ciò che hai dettato</string>
+    <string name="widget__home_short">Home</string>
+    <string name="widget__home">Home</string>
+    <string name="widget__home_meta">Tutta l\'app</string>
+    <string name="widget__note_saved">Salvato come nota e copiato</string>
+    <string name="whats_new__widgets_title">Widget</string>
+    <string name="whats_new__widgets_text">Un widget per la schermata Home: detta una nota, trascrivi un file o apri le tue note. La disposizione segue la dimensione, da una riga a quattro tasti grandi. Tieni premuta la schermata Home › Widget › diktat.</string>
+    <string name="whats_new__widget_pin_title">Widget con un tocco</string>
+    <string name="whats_new__widget_pin_text">Impostazioni › Aggiungi widget mette il widget di diktat direttamente sulla schermata Home, senza passare dall\'elenco dei widget.</string>
 </resources>

@@ -869,6 +869,15 @@
     <string name="main__settings_transcribe">Transcrire un fichier</string>
     <string name="main__settings_history">Historique</string>
     <string name="main__settings_voice_input">Saisie vocale</string>
+    <string name="main__settings_widget">Ajouter le widget</string>
+    <string name="main__settings_widget_on">Sur l\'écran d\'accueil</string>
+    <string name="main__settings_widget_off">Dicter depuis l\'écran d\'accueil</string>
+    <string name="main__settings_widget_manual">Appui long sur l\'écran d\'accueil › Widgets › diktat</string>
+    <string name="main__settings_widget_size">Quelle taille ?</string>
+    <string name="main__settings_widget_row">Une ligne de quatre touches</string>
+    <string name="main__settings_widget_small">Grande touche, deux petites</string>
+    <string name="main__settings_widget_medium">Trois touches côte à côte</string>
+    <string name="main__settings_widget_large">Quatre lignes avec une explication</string>
     <string name="main__settings_voice_input_on">La touche micro de votre clavier</string>
     <string name="main__settings_voice_input_off">Désactivée · la touche micro de votre clavier</string>
     <string name="main__settings_voice_input_dialog">Activez {app_name} parmi les claviers à l\'écran. De nombreux claviers, SwiftKey par exemple, passent à la saisie vocale avec leur touche micro et dictent alors via {app_name}. Votre clavier reste le même.</string>
@@ -943,4 +952,22 @@
     <string name="account__problem_other">Une erreur s\'est produite. Veuillez réessayer.</string>
     <string name="whats_new__account_title">Compte Unisono</string>
     <string name="whats_new__account_text">Connectez-vous sous Paramètres › Compte Unisono. Vos clés API sont alors conservées chiffrées dans votre compte et arrivent sur chaque appareil, y compris dans Unisono sur ordinateur. diktat ne demande le mot de passe de synchronisation qu\'une seule fois.</string>
+
+    <!-- Widgets de l'écran d'accueil -->
+    <string name="widget__diktat_description">Dicter une note, transcrire un fichier ou ouvrir vos notes d\'un seul geste</string>
+    <string name="widget__dictate">Dicter</string>
+    <string name="widget__file">Transcrire un fichier</string>
+    <string name="widget__notes">Notes</string>
+    <string name="widget__file_short">Fichier</string>
+    <string name="widget__dictate_meta">Enregistré comme note, aussi copié</string>
+    <string name="widget__file_meta">Audio ou vidéo</string>
+    <string name="widget__notes_meta">Tout ce que vous avez dicté</string>
+    <string name="widget__home_short">Accueil</string>
+    <string name="widget__home">Accueil</string>
+    <string name="widget__home_meta">Toute l\'application</string>
+    <string name="widget__note_saved">Enregistré comme note et copié</string>
+    <string name="whats_new__widgets_title">Widgets</string>
+    <string name="whats_new__widgets_text">Un widget pour l\'écran d\'accueil : dicter une note, transcrire un fichier ou ouvrir vos notes. Sa disposition suit sa taille, d\'une ligne à quatre grandes touches. Appui long sur l\'écran d\'accueil › Widgets › diktat.</string>
+    <string name="whats_new__widget_pin_title">Widget en un geste</string>
+    <string name="whats_new__widget_pin_text">Paramètres › Ajouter le widget place le widget diktat directement sur l\'écran d\'accueil, sans passer par la liste des widgets.</string>
 </resources>

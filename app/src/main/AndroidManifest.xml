@@ -262,6 +262,63 @@
             </intent-filter>
         </activity>
 
+        <!-- The home screen widget "diktat" (dictate a note, transcribe a file, notes), buttons only. Four entries
+             in the launcher's widget list, one per size as on the iPhone; each can be resized and then changes its
+             layout. DiktatWidgetProvider is the 4x1 one and keeps its name, so placed widgets stay. -->
+        <receiver
+            android:name="dev.patrickgold.florisboard.dictate.widget.DiktatWidgetProvider"
+            android:label="@string/widget__diktat_row"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_diktat_info" />
+        </receiver>
+        <receiver
+            android:name="dev.patrickgold.florisboard.dictate.widget.DiktatWidgetSmallProvider"
+            android:label="@string/widget__diktat_small"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_diktat_small_info" />
+        </receiver>
+        <receiver
+            android:name="dev.patrickgold.florisboard.dictate.widget.DiktatWidgetMediumProvider"
+            android:label="@string/widget__diktat_medium"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_diktat_medium_info" />
+        </receiver>
+        <receiver
+            android:name="dev.patrickgold.florisboard.dictate.widget.DiktatWidgetLargeProvider"
+            android:label="@string/widget__diktat_large"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_diktat_large_info" />
+        </receiver>
+
+        <!-- "Diktieren" on the widget: opens the voice popup over the home screen and keeps the text as a note.
+             An own empty task, so the app's settings do not come up behind it. -->
+        <activity
+            android:name="dev.patrickgold.florisboard.dictate.widget.WidgetDictateActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
         <!-- Default file provider to share files from the "files" or "cache" dir -->
         <provider
             android:name="androidx.core.content.FileProvider"
