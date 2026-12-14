@@ -35,18 +35,18 @@ import dev.patrickgold.florisboard.dictate.importer.TranscribeShareActivity
  * keeps the result as a note.
  *
  * Each size has its own layout, after the Unisono widget of the Claude app on the iPhone: one row (4x1),
- * a big key with two small ones under it (2x2), four keys side by side (4x2) and four rows with a line
- * on what each does (4x4); 4x2 and 4x4 add a key that opens the app, as the iPhone widget has "Startseite". All layouts use the same ids, so the click targets are set once.
+ * a big key with two small ones under it (2x2), three keys side by side (4x2) and four rows with a line
+ * on what each does (4x4); 4x1 and 4x4 add a key that opens the app, as the iPhone widget has "Startseite". All layouts use the same ids, so the click targets are set once.
  */
 object DiktatWidgets {
     /** The layouts, from the least room to the most. */
     enum class Kind(val minWidthDp: Float, val minHeightDp: Float) {
         /** Only "Diktieren": too narrow for the row with its two keys. */
         KEY(110f, 40f),
-        ROW(250f, 40f),
+        ROW(300f, 40f),
         SMALL(130f, 100f),
-        MEDIUM(280f, 100f),
-        LARGE(280f, 260f),
+        MEDIUM(250f, 100f),
+        LARGE(250f, 260f),
     }
 
     /**
@@ -117,6 +117,7 @@ object DiktatWidgets {
             if (kind == Kind.KEY) {
                 setViewVisibility(R.id.widget_file, View.GONE)
                 setViewVisibility(R.id.widget_notes, View.GONE)
+                setViewVisibility(R.id.widget_home, View.GONE)
             }
             setOnClickPendingIntent(
                 R.id.widget_dictate,
@@ -124,7 +125,7 @@ object DiktatWidgets {
             )
             setOnClickPendingIntent(R.id.widget_file, activity(context, 2, TranscribeShareActivity.pickIntent(context)))
             setOnClickPendingIntent(R.id.widget_notes, activity(context, 3, notesIntent(context)))
-            // Only 4x2 and 4x4 have this key; a missing view is skipped.
+            // Only 4x1 and 4x4 have this key; a missing view is skipped.
             setOnClickPendingIntent(R.id.widget_home, activity(context, 4, homeIntent(context)))
         }
     }
@@ -160,13 +161,13 @@ abstract class DiktatWidgetBase(private val placed: DiktatWidgets.Kind) : AppWid
     }
 }
 
-/** 4x1: one row. */
+/** 4x1: one row, with a key that opens the app. */
 class DiktatWidgetProvider : DiktatWidgetBase(DiktatWidgets.Kind.ROW)
 
 /** 2x2: the big key, two small ones under it. */
 class DiktatWidgetSmallProvider : DiktatWidgetBase(DiktatWidgets.Kind.SMALL)
 
-/** 4x2: four keys side by side. */
+/** 4x2: three keys side by side. */
 class DiktatWidgetMediumProvider : DiktatWidgetBase(DiktatWidgets.Kind.MEDIUM)
 
 /** 4x4: four rows with a line on what each does. */

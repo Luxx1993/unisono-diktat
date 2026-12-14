@@ -23,7 +23,8 @@ class DiktatWidgetsTest {
         assertEquals(Kind.SMALL, DiktatWidgets.layoutFor(170, 170)) // 2x2
         assertEquals(Kind.MEDIUM, DiktatWidgets.layoutFor(360, 170)) // 4x2
         assertEquals(Kind.MEDIUM, DiktatWidgets.layoutFor(360, 250)) // 4x3
-        assertEquals(Kind.SMALL, DiktatWidgets.layoutFor(260, 170)) // too narrow for four keys
+        assertEquals(Kind.MEDIUM, DiktatWidgets.layoutFor(260, 170))
+        assertEquals(Kind.KEY, DiktatWidgets.layoutFor(280, 80)) // too narrow for the row with four keys
         assertEquals(Kind.LARGE, DiktatWidgets.layoutFor(360, 360)) // 4x4
     }
 

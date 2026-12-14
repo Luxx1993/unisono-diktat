@@ -983,9 +983,9 @@
     <string name="main__settings_widget_off">Dictate from your home screen</string>
     <string name="main__settings_widget_manual">Long-press the home screen › Widgets › diktat</string>
     <string name="main__settings_widget_size">Which size?</string>
-    <string name="main__settings_widget_row">One row</string>
+    <string name="main__settings_widget_row">One row with four keys</string>
     <string name="main__settings_widget_small">Big key, two small ones</string>
-    <string name="main__settings_widget_medium">Four keys side by side</string>
+    <string name="main__settings_widget_medium">Three keys side by side</string>
     <string name="main__settings_widget_large">Four rows with a line each</string>
     <string name="main__settings_voice_input_on">Your keyboard\'s microphone key</string>
     <string name="main__settings_voice_input_off">Off · your keyboard\'s microphone key</string>

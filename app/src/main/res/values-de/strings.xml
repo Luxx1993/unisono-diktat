@@ -878,9 +878,9 @@
     <string name="main__settings_widget_off">Diktieren vom Startbildschirm</string>
     <string name="main__settings_widget_manual">Startbildschirm lange drücken › Widgets › diktat</string>
     <string name="main__settings_widget_size">Welche Größe?</string>
-    <string name="main__settings_widget_row">Eine Zeile</string>
+    <string name="main__settings_widget_row">Eine Zeile mit vier Tasten</string>
     <string name="main__settings_widget_small">Große Taste, zwei kleine</string>
-    <string name="main__settings_widget_medium">Vier Tasten nebeneinander</string>
+    <string name="main__settings_widget_medium">Drei Tasten nebeneinander</string>
     <string name="main__settings_widget_large">Vier Zeilen mit Erklärung</string>
     <string name="main__settings_voice_input_on">Mikrofon-Taste deiner Tastatur</string>
     <string name="main__settings_voice_input_off">Aus · Mikrofon-Taste deiner Tastatur</string>
