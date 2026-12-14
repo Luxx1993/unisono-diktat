@@ -11,7 +11,9 @@
 package dev.patrickgold.florisboard.dictate.widget
 
 import dev.patrickgold.florisboard.dictate.widget.DiktatWidgets.Kind
+import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 
 class DiktatWidgetsTest {
@@ -41,5 +43,18 @@ class DiktatWidgetsTest {
     @Test
     fun `each entry of the widget list starts with its own layout`() {
         assertEquals(listOf(Kind.ROW, Kind.SMALL, Kind.MEDIUM, Kind.LARGE), DiktatWidgets.Entry.entries.map { it.kind })
+    }
+
+    @Test
+    fun `widget layouts use only views a home screen widget may show`() {
+        // A launcher refuses a RemoteViews layout with any other view ("Widget konnte nicht hinzugefügt werden"),
+        // a plain <View> spacer included.
+        val allowed = setOf("LinearLayout", "FrameLayout", "ImageView", "TextView")
+        val layouts = File("src/main/res/layout").listFiles { f -> f.name.startsWith("widget_diktat") }.orEmpty()
+        assertTrue(layouts.size >= 4)
+        layouts.forEach { file ->
+            val tags = Regex("<([A-Za-z.]+)").findAll(file.readText()).map { it.groupValues[1] }.toSet()
+            assertTrue(allowed.containsAll(tags), "${file.name}: ${tags - allowed}")
+        }
     }
 }

@@ -18,7 +18,7 @@
         android:textColor="@color/widget_ink"
         android:textSize="17sp" />
 
-    <View
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="8dp" />
 
