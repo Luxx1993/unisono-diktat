@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 4x3 and up: the name, then the three keys as rows, each with a line on what it does. -->
+<!-- 4x4: the name, then four rows that share the height, each with a line on what it does; the last opens the app. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -12,15 +12,12 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="4dp"
         android:layout_marginTop="2dp"
+        android:layout_marginBottom="10dp"
         android:fontFamily="@font/manrope_semibold"
         android:singleLine="true"
         android:text="@string/widget__diktat_name"
         android:textColor="@color/widget_ink"
         android:textSize="17sp" />
-
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="8dp" />
 
     <LinearLayout
         android:id="@+id/widget_dictate"
@@ -163,6 +160,55 @@
                 android:fontFamily="@font/manrope_regular"
                 android:singleLine="true"
                 android:text="@string/widget__notes_meta"
+                android:textColor="@color/widget_soft"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_home"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/widget_card"
+        android:contentDescription="@string/widget__home"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_widget_home"
+            android:tint="@color/widget_ink" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="@font/manrope_semibold"
+                android:singleLine="true"
+                android:text="@string/widget__home"
+                android:textColor="@color/widget_ink"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:fontFamily="@font/manrope_regular"
+                android:singleLine="true"
+                android:text="@string/widget__home_meta"
                 android:textColor="@color/widget_soft"
                 android:textSize="13sp" />
         </LinearLayout>

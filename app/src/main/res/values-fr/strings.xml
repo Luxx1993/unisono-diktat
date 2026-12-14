@@ -876,8 +876,8 @@
     <string name="main__settings_widget_size">Quelle taille ?</string>
     <string name="main__settings_widget_row">Une ligne</string>
     <string name="main__settings_widget_small">Grande touche, deux petites</string>
-    <string name="main__settings_widget_medium">Trois touches côte à côte</string>
-    <string name="main__settings_widget_large">Trois lignes avec une explication</string>
+    <string name="main__settings_widget_medium">Quatre touches côte à côte</string>
+    <string name="main__settings_widget_large">Quatre lignes avec une explication</string>
     <string name="main__settings_voice_input_on">La touche micro de votre clavier</string>
     <string name="main__settings_voice_input_off">Désactivée · la touche micro de votre clavier</string>
     <string name="main__settings_voice_input_dialog">Activez {app_name} parmi les claviers à l\'écran. De nombreux claviers, SwiftKey par exemple, passent à la saisie vocale avec leur touche micro et dictent alors via {app_name}. Votre clavier reste le même.</string>
@@ -962,9 +962,12 @@
     <string name="widget__dictate_meta">Enregistré comme note, aussi copié</string>
     <string name="widget__file_meta">Audio ou vidéo</string>
     <string name="widget__notes_meta">Tout ce que vous avez dicté</string>
+    <string name="widget__home_short">Accueil</string>
+    <string name="widget__home">Accueil</string>
+    <string name="widget__home_meta">Toute l\'application</string>
     <string name="widget__note_saved">Enregistré comme note et copié</string>
     <string name="whats_new__widgets_title">Widgets</string>
-    <string name="whats_new__widgets_text">Un widget pour l\'écran d\'accueil : dicter une note, transcrire un fichier ou ouvrir vos notes. Sa disposition suit sa taille, d\'une ligne à trois grandes touches. Appui long sur l\'écran d\'accueil › Widgets › diktat.</string>
+    <string name="whats_new__widgets_text">Un widget pour l\'écran d\'accueil : dicter une note, transcrire un fichier ou ouvrir vos notes. Sa disposition suit sa taille, d\'une ligne à quatre grandes touches. Appui long sur l\'écran d\'accueil › Widgets › diktat.</string>
     <string name="whats_new__widget_pin_title">Widget en un geste</string>
     <string name="whats_new__widget_pin_text">Paramètres › Ajouter le widget place le widget diktat directement sur l\'écran d\'accueil, sans passer par la liste des widgets.</string>
 </resources>

@@ -985,8 +985,8 @@
     <string name="main__settings_widget_size">Which size?</string>
     <string name="main__settings_widget_row">One row</string>
     <string name="main__settings_widget_small">Big key, two small ones</string>
-    <string name="main__settings_widget_medium">Three keys side by side</string>
-    <string name="main__settings_widget_large">Three rows with a line each</string>
+    <string name="main__settings_widget_medium">Four keys side by side</string>
+    <string name="main__settings_widget_large">Four rows with a line each</string>
     <string name="main__settings_voice_input_on">Your keyboard\'s microphone key</string>
     <string name="main__settings_voice_input_off">Off · your keyboard\'s microphone key</string>
     <string name="main__settings_voice_input_dialog">Switch on {app_name} under on-screen keyboards. Many keyboards, SwiftKey for one, switch to the voice input with their microphone key and then dictate through {app_name}. Your keyboard stays as it is.</string>
@@ -1067,7 +1067,7 @@
     <string name="widget__diktat_row" translatable="false">diktat 4x1</string>
     <string name="widget__diktat_small" translatable="false">diktat 2x2</string>
     <string name="widget__diktat_medium" translatable="false">diktat 4x2</string>
-    <string name="widget__diktat_large" translatable="false">diktat 4x3</string>
+    <string name="widget__diktat_large" translatable="false">diktat 4x4</string>
     <string name="widget__diktat_description">Dictate a note, transcribe a file and open your notes with one tap</string>
     <string name="widget__dictate">Dictate</string>
     <string name="widget__file">Transcribe file</string>
@@ -1076,9 +1076,12 @@
     <string name="widget__dictate_meta">Saved as a note, also copied</string>
     <string name="widget__file_meta">Audio or video</string>
     <string name="widget__notes_meta">Everything you dictated</string>
+    <string name="widget__home_short">Home</string>
+    <string name="widget__home">Home</string>
+    <string name="widget__home_meta">All of the app</string>
     <string name="widget__note_saved">Saved as a note and copied</string>
     <string name="whats_new__widgets_title">Widgets</string>
-    <string name="whats_new__widgets_text">A widget for your home screen: dictate a note, transcribe a file or open your notes. It changes its layout with its size, from one row to three large keys. Long-press the home screen › Widgets › diktat, in four sizes.</string>
+    <string name="whats_new__widgets_text">A widget for your home screen: dictate a note, transcribe a file or open your notes. It changes its layout with its size, from one row to four large keys. Long-press the home screen › Widgets › diktat, in four sizes.</string>
     <string name="whats_new__widget_pin_title">Widget with one tap</string>
     <string name="whats_new__widget_pin_text">Settings › Add widget puts the diktat widget straight on your home screen, without the widget list.</string>
 </resources>
