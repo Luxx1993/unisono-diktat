@@ -909,8 +909,8 @@
 
     <!-- Unisono account -->
     <string name="account__title">Unisono-Konto</string>
-    <string name="account__menu_summary">API-Keys auf allen Geräten</string>
-    <string name="account__intro">Deine API-Keys verschlüsselt im Konto, auf jedem Gerät und in Unisono am Desktop.</string>
+    <string name="account__menu_summary">API-Keys und Verlauf auf allen Geräten</string>
+    <string name="account__intro">Deine API-Keys verschlüsselt im Konto, dazu dein Verlauf als Text: auf jedem Gerät, in Unisono und auf dem Rabbit R1.</string>
     <string name="account__google">Mit Google anmelden</string>
     <string name="account__or_email">Oder mit E-Mail und Passwort</string>
     <string name="account__email">E-Mail</string>
@@ -935,10 +935,10 @@
     <string name="account__forget">Auf diesem Handy vergessen</string>
     <string name="account__forget_summary">Das Sync-Passwort wird danach wieder abgefragt. Die Keys bleiben hier und im Konto.</string>
     <string name="account__change_hint">Das Sync-Passwort ändern oder den Key-Sync beenden kannst du in Unisono unter Einstellungen › Konto und Sync.</string>
-    <string name="account__what_syncs">Abgeglichen werden nur die API-Keys, und zwar beim Öffnen der App. Verlauf, Wörterbuch, Stile und Einstellungen bleiben auf diesem Handy. Keys für eigene Server und Ollama bleiben ebenfalls hier.</string>
+    <string name="account__what_syncs">Abgeglichen werden die API-Keys und, wenn eingeschaltet, der Verlauf, beim Öffnen der App und nach jedem Diktat. Vom Verlauf geht nur der Text ins Konto, keine Aufnahmen. Wörterbuch, Stile und Einstellungen bleiben auf diesem Handy, Keys für eigene Server und Ollama ebenfalls.</string>
     <string name="account__wait">Bitte warten …</string>
     <string name="account__done_signed_in">Angemeldet.</string>
-    <string name="account__done_synced">Abgeglichen. Geänderte Keys: {count}.</string>
+    <string name="account__done_synced">Abgeglichen. Geänderte Einträge: {count}.</string>
     <string name="account__done_set_up">Key-Sync eingerichtet, {count} Keys liegen verschlüsselt im Konto. Merk dir das Sync-Passwort gut.</string>
     <string name="account__done_unlocked">Entsperrt. Die Keys aus deinem Konto sind jetzt auf diesem Handy.</string>
     <string name="account__problem_offline">Keine Verbindung zum Konto. Bitte später noch einmal versuchen.</string>
@@ -974,4 +974,19 @@
     <string name="whats_new__widgets_text">Ein Widget für den Startbildschirm: eine Notiz diktieren, eine Datei transkribieren oder die Notizen öffnen. Es passt seinen Aufbau der Größe an, von einer Zeile bis zu vier großen Tasten. Startbildschirm lange drücken › Widgets › diktat, in vier Größen.</string>
     <string name="whats_new__widget_pin_title">Widget mit einem Tipp</string>
     <string name="whats_new__widget_pin_text">Einstellungen › Widget hinzufügen legt das diktat-Widget direkt auf den Startbildschirm, ohne Umweg über die Widget-Liste.</string>
+    <string name="account__history_title">Verlauf</string>
+    <string name="account__history_sync">Verlauf mit dem Konto abgleichen</string>
+    <string name="account__history_sync_summary">Deine Diktate gehen als Text ins Konto und erscheinen in Unisono. Diktate vom R1 und aus Unisono kommen in den Verlauf und lassen sich bearbeiten; Transkripte und R1-Gespräche zum Lesen und Kopieren. Löschen gilt für Diktate überall.</string>
+    <string name="account__history_sync_needs_history">Dafür muss der Verlauf eingeschaltet sein (Einstellungen › Verlauf).</string>
+    <string name="dictate__account_origin_r1">Rabbit R1</string>
+    <string name="dictate__account_origin_android">diktat (anderes Gerät)</string>
+    <string name="dictate__account_origin_web">Unisono</string>
+    <string name="dictate__account_origin_r1_talk">Gespräch vom R1</string>
+    <string name="dictate__account_origin_archive">Unisono-Archiv</string>
+    <string name="dictate__history_edit">Bearbeiten</string>
+    <string name="dictate__history_edit_synced">Die Änderung geht auch ins Konto</string>
+    <string name="dictate__history_edit_title">Text bearbeiten</string>
+    <string name="dictate__history_edit_save">Speichern</string>
+    <string name="whats_new__history_sync_title">Verlauf im Konto</string>
+    <string name="whats_new__history_sync_text">Mit dem Unisono-Konto gleicht diktat jetzt auch den Verlauf ab: Deine Diktate erscheinen in Unisono, Diktate vom Rabbit R1 und aus Unisono hier im Verlauf, und du kannst sie bearbeiten. Nur Text, keine Aufnahmen. Ein- und ausschalten unter Einstellungen › Unisono-Konto.</string>
 </resources>

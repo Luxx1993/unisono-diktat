@@ -51,6 +51,9 @@ import dev.patrickgold.florisboard.app.main.UCard
 import dev.patrickgold.florisboard.app.main.UDivider
 import dev.patrickgold.florisboard.app.main.UGroupLabel
 import dev.patrickgold.florisboard.app.main.UNavRow
+import dev.patrickgold.florisboard.app.main.USwitchRow
+import dev.patrickgold.florisboard.app.FlorisPreferenceStore
+import dev.patrickgold.jetpref.datastore.model.collectAsState
 import dev.patrickgold.florisboard.app.main.UnisonoPage
 import dev.patrickgold.florisboard.dictate.account.KeyVaultCrypto
 import dev.patrickgold.florisboard.dictate.account.UnisonoAccount
@@ -60,7 +63,8 @@ import org.florisboard.lib.compose.stringRes
 
 /**
  * The Unisono account: sign in, then keep the API keys in step with Unisono Desktop through the encrypted
- * vault. Only the keys travel; history, dictionary, styles and settings stay on the phone.
+ * vault, and the history with Unisono Web and the R1 (text only). Dictionary, styles and settings stay on
+ * the phone.
  */
 @Composable
 fun AccountScreen() = UnisonoPage(
@@ -100,7 +104,38 @@ fun AccountScreen() = UnisonoPage(
         UnisonoAccount.Vault.LOCKED -> Unlock(state.busy)
         UnisonoAccount.Vault.UNLOCKED -> Unlocked(state)
     }
+    HistoryToggle()
     Hint(stringRes(R.string.account__what_syncs))
+}
+
+/**
+ * The history half of the account (HistorySync): dictations both ways as text, transcripts of Unisono and
+ * the R1 in to be read. Needs the history itself, so the switch is off while the history is.
+ */
+@Composable
+private fun HistoryToggle() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs by FlorisPreferenceStore
+    val on by prefs.dictate.accountHistorySync.collectAsState()
+    val historyOn by prefs.dictate.historyEnabled.collectAsState()
+    UGroupLabel(stringRes(R.string.account__history_title))
+    UCard {
+        USwitchRow(
+            title = stringRes(R.string.account__history_sync),
+            subtitle = stringRes(
+                if (historyOn) R.string.account__history_sync_summary else R.string.account__history_sync_needs_history,
+            ),
+            checked = on && historyOn,
+            enabled = historyOn,
+            onCheckedChange = { value ->
+                scope.launch {
+                    prefs.dictate.accountHistorySync.set(value)
+                    if (value) UnisonoAccount.syncHistoryQuietly(context)
+                }
+            },
+        )
+    }
 }
 
 @Composable

@@ -505,6 +505,12 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
             key = "dictate__history_max_age_days",
             default = 30,
         )
+        // With a Unisono account: compare the history with the account (dictations both ways, text only;
+        // Unisono transcripts and R1 conversations come in to be read). See dictate/account/HistorySync.kt.
+        val accountHistorySync = boolean(
+            key = "dictate__account_history_sync",
+            default = true,
+        )
         // Cap: total megabytes of retained audio; once exceeded, the oldest recordings' audio is dropped
         // (their transcript text is kept).
         val historyAudioBudgetMb = int(

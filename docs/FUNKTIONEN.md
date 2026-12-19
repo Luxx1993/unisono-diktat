@@ -137,7 +137,7 @@ Ein Prompt hat:
 - **Neu in diktat** (`app/main/WhatsNew.kt`): Nach einem Update zeigt die App einmal ein Pop-up mit den neuen Funktionen, die seit dem letzten Öffnen dazugekommen sind; eine frische Installation sieht keins. Einstellungen › Neuigkeiten zeigt alle Einträge. Gemerkt wird die Id des neuesten gesehenen Eintrags (`internal__whats_new_seen`), weil alle Debug-Builds dieselbe Versionsnummer tragen.
 - **Tab „Stile“** (`app/main/StylesTab.kt`): zeigt alle Prompts außer Textbausteinen. Aktiv ist der Prompt mit „Automatisch anwenden“, sonst der zuletzt gewählte (`prefs.dictate.activeStyleId`). Der Schalter setzt „Automatisch anwenden“ nur auf diesen einen Stil; Tippen auf eine andere Karte macht sie aktiv, langes Drücken (oder Tippen auf den aktiven Stil) öffnet den Editor im Tab: Name und Anweisung ändern, speichern, löschen. „Neuer Stil“ legt einen eigenen Stil an. Reihenfolge, Denkaufwand, Import/Export und Bibliothek bleiben unter „Stile verwalten“.
 
-- **Unisono-Konto** (Dezember 2026, `dictate/account/`, Einstellungen › Unisono-Konto): Anmeldung am Supabase-Projekt von Unisono Desktop (Google über den Browser mit PKCE und Rückweg `app.diktat://login`, oder E-Mail und Passwort; nur der Publishable Key in der App). Abgeglichen werden **nur die API-Keys**, über die verschlüsselte Tabelle `key_vault` von Unisono Desktop: dasselbe Verfahren (PBKDF2-SHA-256, AES-GCM-256, Zusatzdaten Konto und Anbieter, Prüfwert), dieselben Regeln (Änderung auf einer Seite wandert, beide geändert: dieses Gerät gewinnt, erstes Entsperren: das Konto gewinnt, Löschungen als Grabstein). `KeyVaultCryptoTest` öffnet einen Tresor, den Unisono Desktops eigener Code angelegt hat. Anbieter-Ids sind gleich bis auf AssemblyAI (`assemblyai` hier, `assembly` im Tresor); nur diktat bekannte Anbieter (Soniox, Deepgram) liegen zusätzlich im Tresor und werden vom Desktop nicht angefasst. Nicht abgeglichen: eigene Server, Ollama, Azure, das Offline-Modell. diktat kann den Tresor selbst anlegen (Sync-Passwort festlegen) oder mit dem Sync-Passwort entsperren; Passwort ändern und Key-Sync beenden bleiben am Desktop. Abgleich beim Öffnen der App und per „Abgleichen“. Sitzung und abgeleiteter Schlüssel liegen mit einem Android-Keystore-Schlüssel verschlüsselt in eigenen SharedPreferences (`diktat_account`), die weder die Android-Sicherung noch die Sicherung der App enthält. Damit Google zurück in die App führt, muss `app.diktat://login` in Supabase unter Authentication › URL Configuration › Redirect URLs stehen.
+- **Unisono-Konto** (Dezember 2026, `dictate/account/`, Einstellungen › Unisono-Konto): Anmeldung am Supabase-Projekt von Unisono Desktop (Google über den Browser mit PKCE und Rückweg `app.diktat://login`, oder E-Mail und Passwort; nur der Publishable Key in der App). Abgeglichen werden die API-Keys, über die verschlüsselte Tabelle `key_vault` von Unisono Desktop: dasselbe Verfahren (PBKDF2-SHA-256, AES-GCM-256, Zusatzdaten Konto und Anbieter, Prüfwert), dieselben Regeln (Änderung auf einer Seite wandert, beide geändert: dieses Gerät gewinnt, erstes Entsperren: das Konto gewinnt, Löschungen als Grabstein). `KeyVaultCryptoTest` öffnet einen Tresor, den Unisono Desktops eigener Code angelegt hat. Anbieter-Ids sind gleich bis auf AssemblyAI (`assemblyai` hier, `assembly` im Tresor); nur diktat bekannte Anbieter (Soniox, Deepgram) liegen zusätzlich im Tresor und werden vom Desktop nicht angefasst. Nicht abgeglichen: eigene Server, Ollama, Azure, das Offline-Modell. diktat kann den Tresor selbst anlegen (Sync-Passwort festlegen) oder mit dem Sync-Passwort entsperren; Passwort ändern und Key-Sync beenden bleiben am Desktop. Abgleich beim Öffnen der App und per „Abgleichen“. Dazu kommt der Verlauf (Text, ohne Audio), siehe Abschnitt 11 „Verlauf im Konto“. Sitzung und abgeleiteter Schlüssel liegen mit einem Android-Keystore-Schlüssel verschlüsselt in eigenen SharedPreferences (`diktat_account`), die weder die Android-Sicherung noch die Sicherung der App enthält. Damit Google zurück in die App führt, muss `app.diktat://login` in Supabase unter Authentication › URL Configuration › Redirect URLs stehen.
 
 ## 9. Wörterbuch
 
@@ -182,6 +182,26 @@ Einstellungen in `app/settings/dictate/DictateFloatingButtonScreen.kt`:
 - Einträge ansehen, kopieren, Audio abspielen, Verlauf leeren, **in einen Ordner exportieren** (optional mit Aufnahme)
 - Code: `dictate/data/history/`, `app/settings/dictate/DictateHistoryScreen.kt`
 - Status: **vorhanden**. Luxx1993 will Verlauf und Statistik **behalten**.
+- **Verlauf im Konto** (Dezember 2026, `dictate/account/HistorySync.kt`, Regeln in `HistorySyncPlan.kt` mit Test). Mit Unisono-Konto abschaltbar unter Einstellungen › Unisono-Konto › „Verlauf mit dem Konto abgleichen“, Standard an. Braucht nur die Anmeldung, nicht das Sync-Passwort. Geht nicht ohne eingeschalteten Verlauf.
+  - **Diktate in beide Richtungen**, Tabelle `dictations` von Unisono, Format von `sanitizeHistory`.
+    - Jedes fertige Diktat geht als Text hoch: Ergebnis und Rohtext, Dauer, `device: 'android'`.
+    - Diktate aus Unisono und vom Rabbit R1 (`device: 'r1'`, ab diktat r1 0.1.4) kommen in den Verlauf. Die Herkunft steht in der Zeile („Rabbit R1“, „Unisono“, „diktat (anderes Gerät)“).
+    - Im Eintrag „Bearbeiten“ ändert den Text. Die Bearbeitung setzt `editedAt` und geht ins Konto.
+    - Regeln wie `planRecords` in Unisono: Eine Änderung wandert; sind beide Seiten geändert, gewinnt die neuere Version.
+    - Version = `editedAt`, sonst `at`. Unisono braucht dafür die Änderung aus unisono-desktop PR #31.
+    - Löschen im Verlauf löscht das Diktat überall.
+    - Was nur durch die Speichergrenzen (Anzahl, Alter) oder durch „Verlauf leeren“ wegfällt, bleibt im Konto. diktat verfolgt es dann nur nicht mehr.
+    - Aus dem Konto kommt nur, was jünger ist als die Altersgrenze.
+  - **Transkripte nur zum Lesen**, Tabelle `transcripts`: das Archiv von Unisono, darunter Gespräche vom R1.
+    - Sie erscheinen im Verlauf mit Sprechern („Name: Text“, ein Absatz je Wechsel). Ansehen, kopieren und teilen geht, bearbeiten nicht.
+    - Löschen blendet ein Transkript nur auf diesem Handy aus.
+  - **Nie im Konto**: Aufnahmen (Audio), Wörterbuch, Stile, Einstellungen.
+  - Abgleich:
+    - beim Öffnen der App;
+    - mit „Abgleichen“;
+    - 4 s nach jeder Änderung im Verlauf: neues Diktat, Bearbeiten, Löschen.
+  - Stand je Konto in eigenen SharedPreferences (`diktat_history_sync`): Ids und Versionen, keine Texte.
+  - Datenbank Version 4: Spalten `cloudId`, `cloudKind`, `origin`, `editedAt`, `cloudJson`.
 
 ## 12. Statistik
 

@@ -33,8 +33,9 @@ import java.security.SecureRandom
 import java.time.Instant
 
 /**
- * The Unisono account in diktat: sign in (Google or e-mail and password) and keep the API keys in step with
- * Unisono Desktop through the encrypted vault. Only the keys; transcripts, glossary and settings of the
+ * The Unisono account in diktat: sign in (Google or e-mail and password), keep the API keys in step with
+ * Unisono Desktop through the encrypted vault, and the dictation history with Unisono Web and the Rabbit R1
+ * ([HistorySync]; transcripts of Unisono's archive only come here to be read). Glossary and settings of the
  * desktop app have no counterpart here.
  *
  * The sync password is asked for once per device. The key derived from it stays on this device
@@ -76,7 +77,12 @@ object UnisonoAccount {
     private var store: AccountStore? = null
     private val prefs by FlorisPreferenceStore
 
-    private fun store(context: Context) = store ?: AccountStore(context.applicationContext).also { store = it }
+    @Volatile private var appContext: Context? = null
+
+    private fun store(context: Context): AccountStore {
+        appContext = context.applicationContext
+        return store ?: AccountStore(context.applicationContext).also { store = it }
+    }
 
     /** Reads the local state (signed in or not, unlocked or not) without going online. */
     fun load(context: Context) {
@@ -134,6 +140,7 @@ object UnisonoAccount {
         refreshVault(s, session)
         // With a key from an earlier sign-in still on the device, compare right away.
         if (_state.value.vault == Vault.UNLOCKED) syncNow(s, session)
+        historyNow(session)
     }
 
     suspend fun signOut(context: Context) = withContext(Dispatchers.IO) {
@@ -145,6 +152,7 @@ object UnisonoAccount {
             }
             s.session = null
             s.lastSyncAt = 0L
+            HistorySync.forget(context)
             _state.value = State()
         }
     }
@@ -156,14 +164,20 @@ object UnisonoAccount {
         val session = freshSession(s) ?: return@action
         refreshVault(s, session)
         if (sync && _state.value.vault == Vault.UNLOCKED) syncNow(s, session)
+        if (sync) historyNow(session)
     }
 
     suspend fun sync(context: Context) = action(context) { s ->
         val session = freshSession(s) ?: return@action
         refreshVault(s, session)
-        if (_state.value.vault == Vault.UNLOCKED) {
-            _state.update { it.copy(done = Done.Synced(syncNow(s, session))) }
-        }
+        val keys = if (_state.value.vault == Vault.UNLOCKED) syncNow(s, session) else 0
+        _state.update { it.copy(done = Done.Synced(keys + historyNow(session))) }
+    }
+
+    /** The history only, without a message (after a dictation, an edit or a deletion; see [HistorySync.request]). */
+    suspend fun syncHistoryQuietly(context: Context) = action(context, quiet = true) { s ->
+        val session = freshSession(s) ?: return@action
+        historyNow(session)
     }
 
     /** First device with key sync: a new vault from a new sync password, then this device's keys go up. */
@@ -276,6 +290,14 @@ object UnisonoAccount {
             )
         }
         return plan.upload.size + plan.applyLocal.size
+    }
+
+    /** One comparison of the history with the account ([HistorySync]); returns how many entries changed. */
+    private suspend fun historyNow(session: UnisonoCloud.Session): Int {
+        val context = appContext ?: return 0
+        val n = HistorySync.run(context, session)
+        _state.update { it.copy(lastSyncAt = System.currentTimeMillis()) }
+        return n
     }
 
     // --- Plumbing -------------------------------------------------------------------------------------
