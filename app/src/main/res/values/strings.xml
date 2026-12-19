@@ -1014,8 +1014,8 @@
 
     <!-- Unisono account -->
     <string name="account__title">Unisono account</string>
-    <string name="account__menu_summary">API keys on all your devices</string>
-    <string name="account__intro">Your API keys, encrypted in your account, on every device and in Unisono on the desktop.</string>
+    <string name="account__menu_summary">API keys and history on all your devices</string>
+    <string name="account__intro">Your API keys, encrypted in your account, plus your history as text: on every device, in Unisono and on the Rabbit R1.</string>
     <string name="account__google">Sign in with Google</string>
     <string name="account__or_email">Or with email and password</string>
     <string name="account__email">Email</string>
@@ -1040,10 +1040,10 @@
     <string name="account__forget">Forget on this phone</string>
     <string name="account__forget_summary">The sync password will be asked for again. The keys stay here and in your account.</string>
     <string name="account__change_hint">To change the sync password or stop key sync, use Unisono under Settings › Account and sync.</string>
-    <string name="account__what_syncs">Only the API keys are synced, each time the app opens. History, dictionary, styles and settings stay on this phone. Keys for your own servers and Ollama stay here too.</string>
+    <string name="account__what_syncs">The API keys are synced and, when switched on, the history, each time the app opens and after every dictation. Only the text of the history goes to the account, never recordings. Dictionary, styles and settings stay on this phone, as do keys for your own servers and Ollama.</string>
     <string name="account__wait">Please wait …</string>
     <string name="account__done_signed_in">Signed in.</string>
-    <string name="account__done_synced">Synced. Keys changed: {count}.</string>
+    <string name="account__done_synced">Synced. Entries changed: {count}.</string>
     <string name="account__done_set_up">Key sync is set up, {count} keys are in your account, encrypted. Keep the sync password safe.</string>
     <string name="account__done_unlocked">Unlocked. The keys from your account are on this phone now.</string>
     <string name="account__problem_offline">Cannot reach your account. Please try again later.</string>
@@ -1084,4 +1084,19 @@
     <string name="whats_new__widgets_text">A widget for your home screen: dictate a note, transcribe a file or open your notes. It changes its layout with its size, from one row to four large keys. Long-press the home screen › Widgets › diktat, in four sizes.</string>
     <string name="whats_new__widget_pin_title">Widget with one tap</string>
     <string name="whats_new__widget_pin_text">Settings › Add widget puts the diktat widget straight on your home screen, without the widget list.</string>
+    <string name="account__history_title">History</string>
+    <string name="account__history_sync">Sync history with the account</string>
+    <string name="account__history_sync_summary">Your dictations go to the account as text and show up in Unisono. Dictations from the R1 and from Unisono come into the history and can be edited; transcripts and R1 conversations to read and copy. Deleting a dictation deletes it everywhere.</string>
+    <string name="account__history_sync_needs_history">Needs the history to be on (Settings › History).</string>
+    <string name="dictate__account_origin_r1">Rabbit R1</string>
+    <string name="dictate__account_origin_android">diktat (other device)</string>
+    <string name="dictate__account_origin_web">Unisono</string>
+    <string name="dictate__account_origin_r1_talk">Conversation from the R1</string>
+    <string name="dictate__account_origin_archive">Unisono archive</string>
+    <string name="dictate__history_edit">Edit</string>
+    <string name="dictate__history_edit_synced">The change goes to the account too</string>
+    <string name="dictate__history_edit_title">Edit text</string>
+    <string name="dictate__history_edit_save">Save</string>
+    <string name="whats_new__history_sync_title">History in the account</string>
+    <string name="whats_new__history_sync_text">With a Unisono account, diktat now syncs the history too: your dictations show up in Unisono, dictations from the Rabbit R1 and from Unisono show up here, and you can edit them. Text only, no recordings. Switch it on or off under Settings › Unisono account.</string>
 </resources>

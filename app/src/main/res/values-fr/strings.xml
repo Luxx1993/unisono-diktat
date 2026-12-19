@@ -905,8 +905,8 @@
 
     <!-- Unisono account -->
     <string name="account__title">Compte Unisono</string>
-    <string name="account__menu_summary">Clés API sur tous vos appareils</string>
-    <string name="account__intro">Vos clés API chiffrées dans votre compte, sur chaque appareil et dans Unisono sur ordinateur.</string>
+    <string name="account__menu_summary">Clés API et historique sur tous vos appareils</string>
+    <string name="account__intro">Vos clés API chiffrées dans votre compte, et votre historique en texte : sur chaque appareil, dans Unisono et sur le Rabbit R1.</string>
     <string name="account__google">Se connecter avec Google</string>
     <string name="account__or_email">Ou avec e-mail et mot de passe</string>
     <string name="account__email">E-mail</string>
@@ -931,10 +931,10 @@
     <string name="account__forget">Oublier sur ce téléphone</string>
     <string name="account__forget_summary">Le mot de passe de synchronisation sera redemandé. Les clés restent ici et dans le compte.</string>
     <string name="account__change_hint">Pour changer le mot de passe de synchronisation ou arrêter la synchronisation des clés, utilisez Unisono sous Paramètres › Compte et synchronisation.</string>
-    <string name="account__what_syncs">Seules les clés API sont synchronisées, à chaque ouverture de l\'app. L\'historique, le dictionnaire, les styles et les paramètres restent sur ce téléphone. Les clés de vos propres serveurs et d\'Ollama restent aussi ici.</string>
+    <string name="account__what_syncs">Les clés API sont synchronisées et, si activé, l\'historique, à chaque ouverture de l\'app et après chaque dictée. Seul le texte de l\'historique va dans le compte, jamais les enregistrements. Le dictionnaire, les styles et les paramètres restent sur ce téléphone, tout comme les clés de vos propres serveurs et d\'Ollama.</string>
     <string name="account__wait">Veuillez patienter …</string>
     <string name="account__done_signed_in">Connecté.</string>
-    <string name="account__done_synced">Synchronisé. Clés modifiées : {count}.</string>
+    <string name="account__done_synced">Synchronisé. Entrées modifiées : {count}.</string>
     <string name="account__done_set_up">Synchronisation des clés configurée, {count} clés chiffrées dans le compte. Conservez bien le mot de passe de synchronisation.</string>
     <string name="account__done_unlocked">Déverrouillé. Les clés de votre compte sont maintenant sur ce téléphone.</string>
     <string name="account__problem_offline">Impossible de joindre votre compte. Veuillez réessayer plus tard.</string>
@@ -970,4 +970,19 @@
     <string name="whats_new__widgets_text">Un widget pour l\'écran d\'accueil : dicter une note, transcrire un fichier ou ouvrir vos notes. Sa disposition suit sa taille, d\'une ligne à quatre grandes touches. Appui long sur l\'écran d\'accueil › Widgets › diktat.</string>
     <string name="whats_new__widget_pin_title">Widget en un geste</string>
     <string name="whats_new__widget_pin_text">Paramètres › Ajouter le widget place le widget diktat directement sur l\'écran d\'accueil, sans passer par la liste des widgets.</string>
+    <string name="account__history_title">Historique</string>
+    <string name="account__history_sync">Synchroniser l\'historique avec le compte</string>
+    <string name="account__history_sync_summary">Vos dictées vont dans le compte en texte et apparaissent dans Unisono. Les dictées du R1 et d\'Unisono arrivent dans l\'historique et sont modifiables ; les transcriptions et conversations du R1 à lire et copier. Supprimer une dictée la supprime partout.</string>
+    <string name="account__history_sync_needs_history">L\'historique doit être activé (Paramètres › Historique).</string>
+    <string name="dictate__account_origin_r1">Rabbit R1</string>
+    <string name="dictate__account_origin_android">diktat (autre appareil)</string>
+    <string name="dictate__account_origin_web">Unisono</string>
+    <string name="dictate__account_origin_r1_talk">Conversation du R1</string>
+    <string name="dictate__account_origin_archive">Archive Unisono</string>
+    <string name="dictate__history_edit">Modifier</string>
+    <string name="dictate__history_edit_synced">La modification va aussi dans le compte</string>
+    <string name="dictate__history_edit_title">Modifier le texte</string>
+    <string name="dictate__history_edit_save">Enregistrer</string>
+    <string name="whats_new__history_sync_title">Historique dans le compte</string>
+    <string name="whats_new__history_sync_text">Avec un compte Unisono, diktat synchronise aussi l\'historique : vos dictées apparaissent dans Unisono, celles du Rabbit R1 et d\'Unisono ici, et vous pouvez les modifier. Texte uniquement, sans enregistrements. À activer sous Paramètres › Compte Unisono.</string>
 </resources>

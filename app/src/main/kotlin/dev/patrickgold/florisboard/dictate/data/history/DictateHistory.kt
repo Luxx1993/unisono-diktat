@@ -21,9 +21,11 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Update
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import dev.patrickgold.florisboard.app.FlorisPreferenceModel
+import dev.patrickgold.florisboard.dictate.account.HistorySync
 import dev.patrickgold.florisboard.dictate.provider.AudioContainer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
@@ -37,6 +39,16 @@ object DictateHistorySource {
     const val OVERLAY = "overlay"
     const val REALTIME = "realtime"
     const val IMPORT = "import"
+    /** Came from the Unisono account (a dictation from Unisono Web, the Rabbit R1 or another phone). */
+    const val ACCOUNT = "account"
+}
+
+/** What an entry is in the Unisono account ([DictateHistoryEntry.cloudKind]). */
+object DictateCloudKind {
+    /** A dictation (table `dictations`): synced both ways. Also the kind of a local entry not yet uploaded. */
+    const val DICTATION = ""
+    /** A transcript of Unisono's archive (table `transcripts`): only shown here, edited in Unisono Web. */
+    const val TRANSCRIPT = "transcript"
 }
 
 /**
@@ -90,6 +102,16 @@ data class DictateHistoryEntry(
     /** True for a dictation whose transcription failed; [text] holds a placeholder and the retained audio
      * can be re-transcribed to recover it (issue #140 safety net). Cleared on a successful re-transcribe. */
     val failed: Boolean = false,
+    /** Id of this entry in the Unisono account; empty while it has never been there. */
+    val cloudId: String = "",
+    /** [DictateCloudKind]: a dictation, or a transcript from Unisono's archive (read only). */
+    val cloudKind: String = DictateCloudKind.DICTATION,
+    /** Where an entry of the account was made: "r1", "web", "android"; empty for one made on this phone. */
+    val origin: String = "",
+    /** When the text was last edited (epoch millis), 0 when never; part of the entry's version in the account. */
+    val editedAt: Long = 0L,
+    /** The entry as the account holds it (JSON), so an edit here goes back with every field the other apps set. */
+    val cloudJson: String = "",
 )
 
 @Dao
@@ -130,6 +152,31 @@ interface DictateHistoryDao {
 
     @Query("DELETE FROM $DICTATE_HISTORY_TABLE")
     suspend fun deleteAll()
+
+    // --- Unisono account (HistorySync) ---
+
+    @Query("SELECT * FROM $DICTATE_HISTORY_TABLE WHERE cloudId = :cloudId AND cloudKind = :kind LIMIT 1")
+    suspend fun getByCloudId(cloudId: String, kind: String): DictateHistoryEntry?
+
+    @Query("UPDATE $DICTATE_HISTORY_TABLE SET cloudId = :cloudId WHERE ${BaseColumns._ID} = :id")
+    suspend fun setCloudId(id: Long, cloudId: String)
+
+    @Query("UPDATE $DICTATE_HISTORY_TABLE SET text = :text, editedAt = :editedAt WHERE ${BaseColumns._ID} = :id")
+    suspend fun setEditedText(id: Long, text: String, editedAt: Long)
+
+    @Update
+    suspend fun update(entry: DictateHistoryEntry)
+}
+
+/** The columns for the Unisono account (dictations synced with Unisono Web and the R1, transcripts to read). */
+internal val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE $DICTATE_HISTORY_TABLE ADD COLUMN cloudId TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE $DICTATE_HISTORY_TABLE ADD COLUMN cloudKind TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE $DICTATE_HISTORY_TABLE ADD COLUMN origin TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE $DICTATE_HISTORY_TABLE ADD COLUMN editedAt INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE $DICTATE_HISTORY_TABLE ADD COLUMN cloudJson TEXT NOT NULL DEFAULT ''")
+    }
 }
 
 /**
@@ -143,7 +190,7 @@ internal val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
-@Database(entities = [DictateHistoryEntry::class], version = 3, exportSchema = true)
+@Database(entities = [DictateHistoryEntry::class], version = 4, exportSchema = true)
 abstract class DictateHistoryDatabase : RoomDatabase() {
     abstract fun dao(): DictateHistoryDao
 
@@ -151,7 +198,7 @@ abstract class DictateHistoryDatabase : RoomDatabase() {
         fun new(context: Context): DictateHistoryDatabase {
             return Room
                 .databaseBuilder(context, DictateHistoryDatabase::class.java, DICTATE_HISTORY_TABLE)
-                .addMigrations(MIGRATION_2_3)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                 // Only reachable if no migration path exists at all. Kept as a last resort: losing the log
                 // is bad, but an input method that crash-loops on every open is worse, and the user could
                 // not even switch keyboards to fix it.
@@ -180,6 +227,9 @@ object DictateHistoryStore {
         instance ?: synchronized(this) {
             instance ?: DictateHistoryDatabase.new(context.applicationContext).also { instance = it }
         }
+
+    /** The table itself, for the account sync ([dev.patrickgold.florisboard.dictate.account.HistorySync]). */
+    internal fun dao(context: Context): DictateHistoryDao = db(context).dao()
 
     /** Private directory holding the retained WAVs (survives the cacheDir wipe). */
     fun audioDir(context: Context): File = File(context.applicationContext.filesDir, "dictate_history")
@@ -264,6 +314,7 @@ object DictateHistoryStore {
                 .onSuccess { dao.setAudio(id, dest.absolutePath, dest.length()) }
         }
         prune(context, prefs)
+        if (!failed) HistorySync.request(context)
         // A failed row is a placeholder — either the "sent, no transcript yet" one from #358 or a genuine
         // failure — and neither is something to hand a folder watcher (issue #379).
         if (!failed) DictateHistoryExporter.enqueue(context, id)
@@ -276,6 +327,15 @@ object DictateHistoryStore {
         db(context).dao().updateText(id, text, originalText)
         // The file already in the export folder now says something this entry no longer does.
         DictateHistoryExporter.enqueue(context, id)
+        HistorySync.request(context)
+    }
+
+    /** The user changed an entry's text by hand: saved here and, through the account, in Unisono Web. */
+    suspend fun editText(context: Context, id: Long, text: String, nowMs: Long = System.currentTimeMillis()) {
+        if (text.isBlank()) return
+        db(context).dao().setEditedText(id, text.trim(), nowMs)
+        DictateHistoryExporter.enqueue(context, id)
+        HistorySync.request(context)
     }
 
     /**
@@ -305,6 +365,7 @@ object DictateHistoryStore {
         // was sent carried a caption, not a dictation. Queued after the audio decision above, so an entry
         // whose recording is about to be dropped cannot have it copied into the folder on the way out.
         DictateHistoryExporter.enqueue(context, id)
+        HistorySync.request(context)
     }
 
     /**
@@ -324,10 +385,14 @@ object DictateHistoryStore {
         db(context).dao().setPinned(id, pinned)
     }
 
-    /** Deletes one entry and its retained audio file (if any). */
+    /**
+     * Deletes one entry and its retained audio file (if any). A dictation that is in the Unisono account is
+     * deleted there too (and so in Unisono Web); a transcript from the archive only disappears from this phone.
+     */
     suspend fun delete(context: Context, entry: DictateHistoryEntry) {
         entry.audioPath?.let { runCatching { File(it).delete() } }
         db(context).dao().delete(entry.id)
+        if (entry.cloudId.isNotEmpty()) HistorySync.deletedByUser(context, entry)
     }
 
     /** Clears the whole history and every retained audio file. */
@@ -360,6 +425,8 @@ object DictateHistoryStore {
         val destDir = audioDir(context)
         for (entry in entries) {
             if (entry.text.isBlank()) continue
+            // Already here through the account (a merge into a synced history): no second copy.
+            if (entry.cloudId.isNotEmpty() && dao.getByCloudId(entry.cloudId, entry.cloudKind) != null) continue
             val newId = dao.insert(entry.copy(id = 0, audioPath = null, audioBytes = 0L))
             // Found by id rather than by name: since #322 a retained file carries the extension of what
             // is actually in it, so a backup holds a mix of `.wav` and everything else.
@@ -377,7 +444,7 @@ object DictateHistoryStore {
      * [historyMaxAgeDays] entirely (row + audio), then walk the survivors and drop the *audio only* of the
      * oldest ones once the [historyAudioBudgetMb] byte budget is exceeded (their text is preserved).
      */
-    private suspend fun prune(context: Context, prefs: FlorisPreferenceModel, nowMs: Long = System.currentTimeMillis()) {
+    internal suspend fun prune(context: Context, prefs: FlorisPreferenceModel, nowMs: Long = System.currentTimeMillis()) {
         val d = prefs.dictate
         val dao = db(context).dao()
         val maxEntries = d.historyMaxEntries.get().coerceAtLeast(1)

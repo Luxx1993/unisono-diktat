@@ -140,6 +140,50 @@ object UnisonoCloud {
         )
     }
 
+    // --- History (tables `dictations` and `transcripts` of Unisono, see HistorySync) -------------------
+
+    /**
+     * The rows of [table] changed after [since] (all of them when null), oldest change first, in pages.
+     * [select] names the columns (PostgREST syntax, may pick fields of the entry: `title:entry->>title`).
+     */
+    fun pullRows(session: Session, table: String, select: String, since: String?): List<JsonObject> {
+        val rows = ArrayList<JsonObject>()
+        var from = 0
+        while (true) {
+            val url = "$URL/rest/v1/$table".toHttpUrl().newBuilder()
+                .addQueryParameter("select", select)
+                .addQueryParameter("user_id", "eq.${session.userId}")
+                .addQueryParameter("order", "updated_at.asc")
+                .apply { if (since != null) addQueryParameter("updated_at", "gt.$since") }
+                .build()
+            val body = execute(
+                Request.Builder().url(url)
+                    .header("apikey", PUBLISHABLE_KEY)
+                    .header("Authorization", "Bearer ${session.accessToken}")
+                    .header("Range-Unit", "items")
+                    .header("Range", "$from-${from + PAGE_SIZE - 1}")
+                    .get().build(),
+            )
+            val page = (json.parseToJsonElement(body) as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+            rows += page
+            if (page.size < PAGE_SIZE) return rows
+            from += PAGE_SIZE
+        }
+    }
+
+    /** Inserts or replaces rows of [table] (key: account and id), as Unisono Web does. */
+    fun upsertRows(session: Session, table: String, rows: List<JsonObject>) {
+        if (rows.isEmpty()) return
+        execute(
+            rest(session, "$table?on_conflict=user_id,id")
+                .post(JsonArray(rows).toString().toRequestBody(JSON_TYPE))
+                .header("Prefer", "resolution=merge-duplicates,return=minimal")
+                .build(),
+        )
+    }
+
+    private const val PAGE_SIZE = 500
+
     fun box(b: KeyVaultCrypto.Box): JsonObject = buildJsonObject { put("iv", b.iv); put("ct", b.ct) }
 
     // --- internals ---------------------------------------------------------------------------------

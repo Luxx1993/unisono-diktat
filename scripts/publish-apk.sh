@@ -101,7 +101,9 @@ cat > "$tmp/version.json" <<JSON
   "builtAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 }
 JSON
-sed -i -E "s/gebaut aus dem Zweig \`[^\`]+\` \(Commit [0-9a-f]+[^)]*\)/gebaut aus dem Zweig \`$branch\` (Commit $commit)/" "$tmp/README.md"
+# Zweignamen wie claude/… enthalten "/": für sed maskieren.
+branch_sed=$(printf '%s' "$branch" | sed 's/[\/&|]/\\&/g')
+sed -i -E "s/gebaut aus dem Zweig \`[^\`]+\` \(Commit [0-9a-f]+[^)]*\)/gebaut aus dem Zweig \`$branch_sed\` (Commit $commit)/" "$tmp/README.md"
 sed -i -E "s/^- SHA-256 der Datei: .*/- SHA-256 der Datei: \`$sha\`/" "$tmp/README.md"
 sed -i -E "s/^- Signaturschlüssel: (.*)SHA-256 \`[0-9a-f]+\`/- Signaturschlüssel: \1SHA-256 \`$new_key\`/" "$tmp/README.md"
 

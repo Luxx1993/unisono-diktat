@@ -71,6 +71,7 @@ import androidx.compose.runtime.collectAsState as collectFlowAsState
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.dictate.DictateController
+import dev.patrickgold.florisboard.dictate.data.history.DictateCloudKind
 import dev.patrickgold.florisboard.dictate.data.history.DictateHistoryEntry
 import dev.patrickgold.florisboard.dictate.data.history.DictateHistoryExporter
 import dev.patrickgold.florisboard.dictate.data.history.DictateHistoryStore
@@ -146,6 +147,7 @@ fun DictateHistoryScreen() = UnisonoPage(title = stringRes(R.string.dictate__his
     // freeze the dialog at the state it had when opened — pinning from inside it did not light up the icon
     // until the dialog was closed and reopened. Resolved against the live list on every recomposition.
     var detailEntryId by remember { mutableStateOf<Long?>(null) }
+    var editEntryId by remember { mutableStateOf<Long?>(null) }
 
     val filtered = remember(entries, query) {
         val q = query.trim()
@@ -272,7 +274,23 @@ fun DictateHistoryScreen() = UnisonoPage(title = stringRes(R.string.dictate__his
             onShare = { shareText(context, entry.text) },
             onExport = { DictateController.exportHistoryAudio(context, entry) },
             onTogglePin = { scope.launch { DictateHistoryStore.setPinned(context, entry.id, !entry.pinned) } },
+            // Dictations only: a transcript from Unisono's archive or the R1 is read-only here (it is edited
+            // in Unisono), and a failed entry has no text yet.
+            onEdit = if (entry.failed || entry.cloudKind == DictateCloudKind.TRANSCRIPT) null else {
+                { detailEntryId = null; editEntryId = entry.id }
+            },
             onDismiss = { detailEntryId = null },
+        )
+    }
+    val editEntry = editEntryId?.let { id -> entries.firstOrNull { it.id == id } }
+    editEntry?.let { entry ->
+        EditDialog(
+            entry = entry,
+            onSave = { text ->
+                scope.launch { DictateHistoryStore.editText(context, entry.id, text) }
+                editEntryId = null
+            },
+            onDismiss = { editEntryId = null },
         )
     }
 
@@ -576,6 +594,7 @@ private fun DetailDialog(
     onShare: () -> Unit,
     onExport: () -> Unit,
     onTogglePin: () -> Unit,
+    onEdit: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -645,6 +664,14 @@ private fun DetailDialog(
             UNavRow(title = stringRes(R.string.action__export), onClick = onExport)
             UDivider()
         }
+        if (onEdit != null) {
+            UNavRow(
+                title = stringRes(R.string.dictate__history_edit),
+                subtitle = if (entry.cloudId.isNotEmpty()) stringRes(R.string.dictate__history_edit_synced) else null,
+                onClick = { stop(); onEdit() },
+            )
+            UDivider()
+        }
         if (!entry.failed) {
             UNavRow(title = stringRes(R.string.dictate__stats_share), onClick = onShare)
             UDivider()
@@ -653,6 +680,38 @@ private fun DetailDialog(
             title = stringRes(R.string.emoji__history__pinned),
             subtitle = if (entry.pinned) "\u2713" else null,
             onClick = onTogglePin,
+        )
+    }
+}
+
+/**
+ * Changes the text of one dictation. With the account's history sync on, the change goes to the account as
+ * well, so Unisono Web and the other devices show it (HistorySync); the audio and the raw transcript stay.
+ */
+@Composable
+private fun EditDialog(
+    entry: DictateHistoryEntry,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember(entry.id) { mutableStateOf(entry.text) }
+    UDialog(
+        title = stringRes(R.string.dictate__history_edit_title),
+        doneLabel = stringRes(android.R.string.cancel),
+        onDismiss = onDismiss,
+    ) {
+        UTextField(
+            label = stringRes(R.string.dictate__history_result),
+            placeholder = "",
+            value = text,
+            onValueChange = { text = it },
+            singleLine = false,
+            minHeight = 160.dp,
+        )
+        UNavRow(
+            title = stringRes(R.string.dictate__history_edit_save),
+            // Blank or unchanged: nothing to save, so the row just closes the dialog.
+            onClick = { if (text.isBlank() || text == entry.text) onDismiss() else onSave(text.trim()) },
         )
     }
 }
