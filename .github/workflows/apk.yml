@@ -93,7 +93,8 @@ jobs:
         env:
           # Nur beim allerersten Lauf: der neue Schlüssel ersetzt bewusst den verlorenen alten.
           ALLOW_NEW_KEY: ${{ steps.key.outputs.new }}
-        run: bash scripts/publish-apk.sh | tee "$RUNNER_TEMP/publish.log"
+        # pipefail: ohne es verdeckt tee einen Fehler des Skripts, und der Schritt wäre trotzdem grün.
+        run: set -o pipefail; bash scripts/publish-apk.sh | tee "$RUNNER_TEMP/publish.log"
 
       - name: Zusammenfassung
         if: always()
