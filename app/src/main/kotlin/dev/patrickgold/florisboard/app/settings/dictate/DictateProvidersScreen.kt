@@ -525,7 +525,7 @@ private fun providerSummary(
         }
         if (preset.capabilities.chat) add(chatModelFor(stored, preset, fallback = ""))
     }.filter { it.isNotBlank() }.distinct()
-    return models.joinToString(" · ").ifBlank { providerCapabilities(preset) }
+    return models.joinToString(" · ") { preset.modelLabel(it) }.ifBlank { providerCapabilities(preset) }
 }
 
 /**
@@ -843,7 +843,7 @@ internal fun ProviderEditorDialog(
                         } else {
                             R.string.dictate__providers_field_transcription_model
                         },
-                    ),
+                    ) + preset.nameSuffix(transcriptionModel, preset?.defaultTranscriptionModel),
                     value = transcriptionModel,
                     onValueChange = { transcriptionModel = it },
                     placeholder = preset?.defaultTranscriptionModel
@@ -857,7 +857,8 @@ internal fun ProviderEditorDialog(
                 // stored realtimeModel had no way of ever being set.
                 if (preset?.supportsRealtime == true && preset.curatedRealtimeModels.isNotEmpty()) {
                     EditorField(
-                        label = stringRes(R.string.dictate__providers_field_realtime_model),
+                        label = stringRes(R.string.dictate__providers_field_realtime_model) +
+                            preset.nameSuffix(realtimeModel, preset.defaultRealtimeModel),
                         value = realtimeModel,
                         onValueChange = { realtimeModel = it },
                         placeholder = preset.defaultRealtimeModel
@@ -890,7 +891,8 @@ internal fun ProviderEditorDialog(
             // Rewording model is unused while single-call multimodal is on (one model does both, #130).
             if (showChat && !transcriptionViaChat) {
                 EditorField(
-                    label = stringRes(R.string.dictate__providers_field_chat_model),
+                    label = stringRes(R.string.dictate__providers_field_chat_model) +
+                        preset.nameSuffix(chatModel, preset?.defaultChatModel),
                     value = chatModel,
                     onValueChange = { chatModel = it },
                     placeholder = preset?.defaultChatModel
@@ -970,8 +972,7 @@ internal fun ProviderEditorDialog(
 
     if (showRealtimePicker && preset != null) {
         RealtimeModelPickerDialog(
-            providerId = preset.id,
-            baseUrl = effectivePreset.baseUrl,
+            preset = effectivePreset,
             models = preset.curatedRealtimeModels,
             default = preset.defaultRealtimeModel,
             current = realtimeModel,
@@ -991,8 +992,7 @@ internal fun ProviderEditorDialog(
  */
 @Composable
 private fun RealtimeModelPickerDialog(
-    providerId: String,
-    baseUrl: String,
+    preset: ProviderPreset,
     models: List<String>,
     default: String?,
     current: String,
@@ -1006,9 +1006,9 @@ private fun RealtimeModelPickerDialog(
     ) {
         models.forEach { model ->
             val isDefault = model == default
-            val price = ModelPrices.realtimeText(providerId, model, baseUrl = baseUrl)
+            val price = ModelPrices.realtimeText(preset.id, model, baseUrl = preset.baseUrl)
             UChoiceOption(
-                title = model,
+                title = preset.modelLabel(model),
                 subtitle = listOfNotNull(if (isDefault) stringRes(R.string.dictate__providers_realtime_model_default) else null, price)
                     .joinToString(" · ").ifEmpty { null },
                 selected = current == model || (current.isBlank() && isDefault),
@@ -1017,6 +1017,10 @@ private fun RealtimeModelPickerDialog(
         }
     }
 }
+
+/** " · Voxtral Mini 3.1" behind a field's label: the readable name of the id in it, or nothing without one. */
+private fun ProviderPreset?.nameSuffix(value: String, default: String?): String =
+    this?.modelNames?.get(value.trim().ifEmpty { default.orEmpty() }.lowercase())?.let { " · $it" }.orEmpty()
 
 /** A finished check, in the two lines the section shows: a verdict and the evidence or the way out. */
 private data class CheckOutcome(val ok: Boolean, val headline: String, val detail: String?)

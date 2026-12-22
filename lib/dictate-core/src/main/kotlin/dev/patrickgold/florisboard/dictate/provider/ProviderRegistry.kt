@@ -97,6 +97,10 @@ data class ProviderPreset(
      */
     val curatedChatModels: List<String> = emptyList(),
     val curatedTranscriptionModels: List<String> = emptyList(),
+    /** Readable names for model ids, shown in place of the id; a model without one shows its id. */
+    val modelNames: Map<String, String> = emptyMap(),
+    /** The picker opens with the curated models alone; the rest of the live catalog appears when searched for. */
+    val shortModelList: Boolean = false,
     /**
      * The audio containers this provider documents as accepted uploads (issue #322).
      *
@@ -143,6 +147,9 @@ data class ProviderPreset(
      */
     val hostedInEu: Boolean = false,
 ) {
+    /** The name to show for [model]: its readable one, or the id itself. */
+    fun modelLabel(model: String): String = modelNames[model.trim().lowercase()] ?: model
+
     /** Whether the audio and text can stay in the EU with this provider — by default, or by region. */
     val servesFromEu: Boolean
         get() = hostedInEu || regions.any { it.id == "eu" }
@@ -461,10 +468,27 @@ object ProviderRegistry {
         // served and stays as it is.
         defaultTranscriptionModel = "voxtral-mini-transcribe-3-1",
         curatedTranscriptionModels = listOf("voxtral-mini-transcribe-3-1", MISTRAL_FILE_MODEL),
-        // Text cleanup: Small 4 is fast and cheap; Large 4 is a preview; Ministral 8B the smallest sensible one.
+        // Text cleanup: Small 4 is fast and cheap; Large 4, 5 Flash and 5 Nano are previews; Ministral 8B the smallest sensible one.
         // mistral-medium-3-5 and mistral-large-2512 (and their -latest aliases) are deprecated since 2026-10-31.
         defaultChatModel = "mistral-small-2603",
-        curatedChatModels = listOf("mistral-small-2603", "mistral-large-4", "ministral-8b-2512"),
+        curatedChatModels = listOf(
+            "mistral-small-2603", "mistral-5-flash", "mistral-5-nano", "mistral-large-4", "ministral-8b-2512",
+        ),
+        // Mistral's catalog is long and full of aliases, so the lists stay at these models.
+        shortModelList = true,
+        modelNames = mapOf(
+            "voxtral-mini-transcribe-3-1" to "Voxtral Mini 3.1",
+            MISTRAL_FILE_MODEL to "Voxtral Small 3.1",
+            "voxtral-mini-transcribe-3" to "Voxtral Mini 3",
+            "voxtral-small-transcribe-3" to "Voxtral Small 3",
+            MISTRAL_REALTIME_MODEL to "Voxtral Realtime 3.1",
+            "voxtral-mini-transcribe-realtime-3" to "Voxtral Realtime 3",
+            "mistral-small-2603" to "Mistral Small",
+            "mistral-5-flash" to "Mistral 5 Flash",
+            "mistral-5-nano" to "Mistral 5 Nano",
+            "mistral-large-4" to "Mistral Large",
+            "ministral-8b-2512" to "Ministral 8B",
+        ),
         // Realtime (#128): the raw WebSocket needs ?model=… (without it the handshake is refused with 403) and
         // speaks the messages of Mistral's Python SDK, see MistralRealtimeSession. -3 is the Voxtral 3 model as the API
         // takes it; the -3-0 of Mistral's model table is a catalog name the API refuses ("Invalid model").

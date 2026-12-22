@@ -218,6 +218,8 @@ object ModelPrices {
         "mistral|ministral-14b-2512" to c(0.1783, 0.1783),
         "mistral|ministral-3b-2512" to c(0.0892, 0.0892),
         "mistral|ministral-8b-2512" to c(0.1337, 0.1337),
+        "mistral|mistral-5-flash" to c(0.1872, 0.535),
+        "mistral|mistral-5-nano" to c(0.0936, 0.2675),
         "mistral|mistral-large-4" to c(0.6242, 1.8725),
         "mistral|mistral-small-latest" to c(0.1337, 0.535),
         "mistral|mistral-small-2603" to c(0.1337, 0.535),

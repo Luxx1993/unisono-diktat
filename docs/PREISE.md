@@ -205,6 +205,8 @@ Ohne Preis: Groq llama-Modelle (nur auf Anfrage), SiliconFlow (die Preisseite ne
 | Mistral | ministral-14b-2512 | 0,1783 / 0,1783 |
 | Mistral | ministral-3b-2512 | 0,0892 / 0,0892 |
 | Mistral | ministral-8b-2512 | 0,1337 / 0,1337 |
+| Mistral | mistral-5-flash (Vorschau) | 0,1872 / 0,535 |
+| Mistral | mistral-5-nano (Vorschau) | 0,0936 / 0,2675 |
 | Mistral | mistral-large-4 (Vorschau) | 0,6242 / 1,8725 |
 | Mistral | mistral-small-2603 | 0,1337 / 0,535 |
 | OpenAI | chat-latest | 4,4583 / 26,7499 |
