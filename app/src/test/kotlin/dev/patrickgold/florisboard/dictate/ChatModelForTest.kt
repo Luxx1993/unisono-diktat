@@ -10,6 +10,7 @@
 
 package dev.patrickgold.florisboard.dictate
 
+import dev.patrickgold.florisboard.dictate.provider.singleCallApplies
 import dev.patrickgold.florisboard.dictate.provider.ProviderAccount
 import dev.patrickgold.florisboard.dictate.provider.ProviderRegistry
 import dev.patrickgold.florisboard.dictate.provider.chatModelFor
@@ -132,5 +133,19 @@ class ChatModelForTest {
         // Otherwise OpenAI's own default, read from its preset so a retirement there cannot leave a stale
         // copy here, as gpt-4o-mini once was.
         assertEquals("gpt-6-luna", chatModelFor(account(), soniox))
+    }
+
+    @Test
+    fun `a Mistral transcription model never goes to the chat endpoint`() {
+        val preset = ProviderRegistry.MISTRAL
+        val speech = ProviderAccount(
+            providerId = preset.id, transcriptionModel = "voxtral-mini-transcribe-3-1",
+            chatModel = "mistral-5-nano", transcriptionViaChat = true,
+        )
+        assertEquals("mistral-5-nano", chatModelFor(speech, preset))
+        assertEquals(false, singleCallApplies(true, preset, speech.transcriptionModel))
+        val multimodal = speech.copy(transcriptionModel = "voxtral-small-2507")
+        assertEquals("voxtral-small-2507", chatModelFor(multimodal, preset))
+        assertEquals(true, singleCallApplies(true, preset, multimodal.transcriptionModel))
     }
 }

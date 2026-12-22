@@ -1164,6 +1164,13 @@ object ProviderRegistry {
     fun isGeminiTranscribeModel(model: String): Boolean =
         model.removePrefix("models/").lowercase().contains("transcribe")
 
+    /**
+     * True for Mistral's transcription models (`voxtral-…-transcribe-…`). They answer on `audio/transcriptions`
+     * only; `chat/completions` refuses them as "Invalid model", so they serve neither single-call nor rewording.
+     */
+    fun isMistralTranscribeModel(providerId: String, model: String): Boolean =
+        providerId == MISTRAL.id && model.lowercase().contains("transcribe")
+
     // A general "is this a speech-to-text model" check briefly lived here, so the single-call switch and
     // the rewording model could be decided from it. It is gone on purpose: guessing a model's abilities
     // from its name held for the ids we knew and misfired on the rest, and the wrong answer cost more

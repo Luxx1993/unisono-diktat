@@ -102,6 +102,7 @@ import dev.patrickgold.florisboard.dictate.provider.RegionModels
 import dev.patrickgold.florisboard.dictate.provider.ProviderRegistry
 import dev.patrickgold.florisboard.dictate.provider.TranscriptionApi
 import dev.patrickgold.florisboard.dictate.provider.chatModelFor
+import dev.patrickgold.florisboard.dictate.provider.singleCallApplies
 import dev.patrickgold.florisboard.lib.compose.FlorisHyperlinkText
 import dev.patrickgold.florisboard.lib.util.launchUrl
 import dev.patrickgold.jetpref.datastore.model.collectAsState
@@ -196,7 +197,12 @@ fun DictateProvidersScreen() = UnisonoPage(
     }
     // With single-call multimodal (#130) rewording happens inside the transcription call, so the rewording
     // provider is unused; the row says so.
-    val singleCall = accounts.getOrEmpty(activeTranscriptionId).transcriptionViaChat
+    val singleCall = accounts.getOrEmpty(activeTranscriptionId).let {
+        it.transcriptionViaChat && !ProviderRegistry.isMistralTranscribeModel(
+            it.providerId,
+            it.transcriptionModel.ifBlank { ProviderRegistry.MISTRAL.defaultTranscriptionModel.orEmpty() },
+        )
+    }
 
     UGroupLabel(stringRes(R.string.main__prov_group_active))
     UCard {
@@ -622,6 +628,11 @@ internal fun ProviderEditorDialog(
     var cachedAudioModels by remember { mutableStateOf(account.cachedAudioModels) }
     var cachedTranscriptionModels by remember { mutableStateOf(account.cachedTranscriptionModels) }
     var transcriptionViaChat by remember { mutableStateOf(account.transcriptionViaChat) }
+    // A Mistral transcription model takes no chat request, so the switch stands aside while one is chosen.
+    val speechOnly = preset != null && ProviderRegistry.isMistralTranscribeModel(
+        preset.id, transcriptionModel.ifBlank { preset.defaultTranscriptionModel.orEmpty() },
+    )
+    val singleCall = transcriptionViaChat && !speechOnly
     // Self-hosted streaming (#249): whether this endpoint speaks the OpenAI realtime protocol. Nothing in
     // a catalog reveals that, so the user says so.
     var customRealtime by remember { mutableStateOf(account.customRealtime) }
@@ -838,7 +849,7 @@ internal fun ProviderEditorDialog(
                     // the version that tried to work it out refused to merge the fields and left the
                     // switch looking broken.
                     label = stringRes(
-                        if (transcriptionViaChat) {
+                        if (singleCall) {
                             R.string.dictate__providers_field_transcription_rewording_model
                         } else {
                             R.string.dictate__providers_field_transcription_model
@@ -889,7 +900,7 @@ internal fun ProviderEditorDialog(
                 }
             }
             // Rewording model is unused while single-call multimodal is on (one model does both, #130).
-            if (showChat && !transcriptionViaChat) {
+            if (showChat && !singleCall) {
                 EditorField(
                     label = stringRes(R.string.dictate__providers_field_chat_model) +
                         preset.nameSuffix(chatModel, preset?.defaultChatModel),
@@ -908,7 +919,7 @@ internal fun ProviderEditorDialog(
             // marked the audio-capable ones. Both are gone: the classification was wrong often enough to
             // mislead, and a wrong warning about a model that works is worse than none. Picking a model
             // that can do both is the user's job here, and it is one the app cannot do for them.
-            if (showTranscription && showChat) {
+            if (showTranscription && showChat && !speechOnly) {
                 USwitchRow(
                     title = stringRes(R.string.dictate__providers_single_call_title),
                     subtitle = stringRes(R.string.dictate__providers_single_call_summary),
@@ -1103,7 +1114,7 @@ private fun ProviderCheckSection(
                     preset, apiKey.trim(),
                     baseUrlOverride = preset.baseUrl,
                     proxy = prefs.dictate.dictateProxyConfig(),
-                    useChatAudio = transcriptionViaChat,
+                    useChatAudio = singleCallApplies(transcriptionViaChat, preset, model),
                     trustUserCerts = trustUserCerts,
                 )
                 checkOutcome(context, check(client))

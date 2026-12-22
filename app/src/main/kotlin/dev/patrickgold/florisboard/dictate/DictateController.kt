@@ -2928,7 +2928,13 @@ object DictateController {
             prefs.dictate.recordMode.get() == DictateRecordMode.TAP &&
             !livePromptArmed &&
             !isRealtimeActive(context) &&
-            !transcriptionAccount().transcriptionViaChat
+            !transcriptionAccount().let { account ->
+                val preset = presetFor(account)
+                singleCallApplies(
+                    account.transcriptionViaChat, preset,
+                    account.transcriptionModel.ifBlank { preset.defaultTranscriptionModel.orEmpty() },
+                )
+            }
 
     private fun initSegmented(appContext: Context) {
         segmentedActive = true
