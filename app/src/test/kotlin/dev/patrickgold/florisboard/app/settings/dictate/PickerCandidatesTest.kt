@@ -21,8 +21,8 @@ class PickerCandidatesTest {
     @Test
     fun `a search reaches the whole catalog by id and by name`() {
         assertEquals(listOf("codestral-2508"), mistral(query = "codes"))
-        assertEquals(listOf("mistral-small-2603"), mistral(query = "Mistral Small"))
-        assertEquals(listOf("mistral-small-2603", "mistral-small-latest"), mistral(query = "mistral-small"))
+        assertEquals(listOf("mistral-small-2603", "mistral-small-2603@global"), mistral(query = "Mistral Small"))
+        assertEquals(listOf("mistral-small-2603", "mistral-small-2603@global", "mistral-small-latest"), mistral(query = "mistral-small"))
     }
 
     @Test

@@ -404,6 +404,7 @@
     <string name="dictate__providers_region_jp" comment="Name of the Japan data-residency region">Japan</string>
     <string name="dictate__providers_region_in" comment="Name of the India data-residency region">India</string>
     <string name="dictate__providers_region_global" comment="Name of the worldwide (non-regional) endpoint">Worldwide</string>
+    <string name="dictate__providers_region_per_model" comment="Note in the Mistral editor: each model is listed once per region">You choose the region with the model: “(EU)” is processed only in the EU and costs 10 % more. For “(Global)” Mistral commits to no fixed location. A file uses the region of the transcription model.</string>
     <string name="dictate__providers_custom_title" comment="Dialog title when editing a custom endpoint">Custom server</string>
     <string name="dictate__providers_get_key" comment="Accessibility label for the key icon beside the provider dialog title; it opens the provider's own page for creating an API key">Get an API key</string>
     <string name="dictate__providers_field_name" comment="Label for the custom endpoint display name field">Name</string>
@@ -434,8 +435,8 @@
     <string name="dictate__providers_check_err_timeout" comment="What to do when the provider did not answer in time">No answer in time. The provider may be busy — try again.</string>
     <string name="dictate__providers_check_err_server" comment="What to do when the provider itself reported an error">The provider reported an error of its own. Nothing to change here; try again later.</string>
     <string name="dictate__providers_check_err_format" comment="What to do when the provider refused the sample audio">The provider refused the sample audio. It may not accept this format.</string>
-    <string name="dictate__providers_check_err_region" comment="What to do when the chosen data region does not serve the model">This model is not available in the chosen region. Pick another model, or switch the region in the provider’s settings. diktat never switches by itself.</string>
-    <string name="dictate__providers_check_region_models" comment="Result of the connection test: whether the region offers each model; the placeholders are yes or no">In this region: dictation (Voxtral Mini 3.1): {dictation}. Files (Voxtral Small 3.1): {file}. Live (Voxtral Realtime 3.1): {live}.</string>
+    <string name="dictate__providers_check_err_region" comment="What to do when the chosen data region does not serve the model">This model is not available in the EU. Pick another model, or the same one with “(Global)”. diktat never switches by itself.</string>
+    <string name="dictate__providers_check_region_models" comment="Result of the connection test: whether the region offers each model; the placeholders are yes or no">In the EU: dictation (Voxtral Mini 3.1): {dictation}. Files (Voxtral Small 3.1): {file}. Live (Voxtral Realtime 3.1): {live}.</string>
     <string name="dictate__providers_check_region_yes" comment="Word for a model that the region lists">yes</string>
     <string name="dictate__providers_check_region_no" comment="Word for a model that the region does not list">no</string>
     <string name="dictate__providers_check_err_unknown" comment="Fallback when a failure fits none of the known categories">The request failed.</string>
@@ -1093,4 +1094,6 @@
     <string name="whats_new__voxtral_text">Dictation with Mistral now uses Voxtral Mini 3.1, or Small 3.1 if you pick it. “Transcribe file” always uses Small 3.1 with speakers and timestamps. New is the region: Mistral now runs in the EU by default, at a 10 % higher price. You can switch to Worldwide in the provider’s settings; “Test connection” shows what your region offers. Live dictation uses Voxtral Realtime 3.1 with your language and your words; if the connection drops, diktat transcribes the recording as a file.</string>
     <string name="whats_new__sealed_keys_title">API keys encrypted</string>
     <string name="whats_new__sealed_keys_text">Your API keys are now stored encrypted on the phone. When you move to a new phone, take them along with the app’s own backup or your Unisono account; Android’s backup no longer carries them in readable form.</string>
+    <string name="whats_new__mistral_region_title">Mistral: EU or Global per model</string>
+    <string name="whats_new__mistral_region_text">Every Mistral model is now listed twice: with “(EU)” and with “(Global)”. That way you choose separately for dictation, live and cleanup where your data is processed. The EU stays the default, and diktat never switches by itself.</string>
 </resources>

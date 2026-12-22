@@ -119,7 +119,62 @@ class MistralRegionTest : FunSpec({
         }
     }
 
+    test("a model chosen as Global goes to the worldwide host under its plain name, everything else stays in the EU") {
+        MockWebServer().use { server ->
+            repeat(2) { server.enqueue(MockResponse().setBody("""{"text":"Hallo."}""")) }
+            repeat(2) { server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"Hallo."}}]}""")) }
+            val eu = client(server, "api.eu.mistral.ai")
+            for (suffix in listOf("", MISTRAL_GLOBAL_SUFFIX)) {
+                eu.transcribe(TranscriptionRequest(audioFile = audio(), model = "voxtral-mini-transcribe-3-1$suffix"))
+            }
+            for (suffix in listOf("", MISTRAL_GLOBAL_SUFFIX)) {
+                eu.complete(ChatRequest(model = "mistral-5-nano$suffix", messages = listOf(ChatMessage(ChatRole.USER, "Hallo"))))
+            }
+            val sent = List(4) { server.takeRequest() }
+            sent.map { it.path } shouldBe listOf(
+                "/api.eu.mistral.ai/v1/audio/transcriptions", "/api.mistral.ai/v1/audio/transcriptions",
+                "/api.eu.mistral.ai/v1/chat/completions", "/api.mistral.ai/v1/chat/completions",
+            )
+            sent.forEach { it.body.readUtf8() shouldNotContain "@global" }
+        }
+    }
+
+    test("a refusal from the worldwide host is not blamed on the EU") {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(400).setBody("""{"message":"Invalid model: x","code":"1500"}"""))
+            val e = shouldThrow<DictateApiException> {
+                client(server, "api.eu.mistral.ai")
+                    .transcribe(TranscriptionRequest(audioFile = audio(), model = "voxtral-mini-transcribe-3-1@global"))
+            }
+            (e.kind == DictateApiException.Kind.MODEL_NOT_IN_REGION) shouldBe false
+            server.requestCount shouldBe 1
+        }
+    }
+
+    test("live and files follow the region of the model") {
+        val eu = MistralRealtimeSession.URL
+        mistralLiveEndpoint(MISTRAL_REALTIME_MODEL, eu) shouldBe eu
+        mistralLiveEndpoint("$MISTRAL_REALTIME_MODEL@global", eu) shouldBe "wss://api.mistral.ai/v1/audio/transcriptions/realtime"
+        fileTranscriptionModel(TranscriptionApi.OPENAI_MULTIPART, "voxtral-mini-transcribe-3-1@global", MISTRAL_EU_BASE_URL) shouldBe
+            "voxtral-small-transcribe-3-1@global"
+    }
+
+    test("every listed model comes as EU and as Global, the default in the EU") {
+        val preset = ProviderRegistry.MISTRAL
+        for (list in listOf(preset.curatedTranscriptionModels, preset.curatedChatModels, preset.curatedRealtimeModels)) {
+            list.chunked(2).forEach { (eu, global) ->
+                global shouldBe eu + MISTRAL_GLOBAL_SUFFIX
+                preset.modelLabel(eu).endsWith(" (EU)") shouldBe true
+                preset.modelLabel(global) shouldBe preset.modelLabel(eu).replace("(EU)", "(Global)")
+            }
+        }
+        listOf(preset.defaultTranscriptionModel, preset.defaultChatModel, preset.defaultRealtimeModel)
+            .none { it!!.endsWith(MISTRAL_GLOBAL_SUFFIX) } shouldBe true
+    }
+
     test("the EU price says its ten percent") {
+        ModelPrices.surcharge("mistral", MISTRAL_EU_BASE_URL, "mistral-5-nano@global") shouldBe null
+        ModelPrices.chatPrice("mistral", "mistral-5-nano@global") shouldBe ModelPrices.chatPrice("mistral", "mistral-5-nano")
         ModelPrices.surcharge("mistral", MISTRAL_EU_BASE_URL) shouldBe "+10 % (EU)"
         ModelPrices.surcharge("mistral", "https://api.mistral.ai/v1/") shouldBe null
         (ModelPrices.batchPrice("mistral", "voxtral-small-transcribe-3-1") != null) shouldBe true

@@ -35,6 +35,18 @@ data class ProviderRegion(
 /** Mistral's EU endpoint, the default region of the account. */
 internal const val MISTRAL_EU_BASE_URL = "https://api.eu.mistral.ai/v1/"
 
+/**
+ * Behind a Mistral model id: this model goes to the worldwide endpoint. Without it a model stays in the EU, so the
+ * region is chosen with each model and an id stored before this existed never leaves the EU. Never sent to Mistral.
+ */
+const val MISTRAL_GLOBAL_SUFFIX = "@global"
+
+/** The worldwide address that belongs to an EU one, for the REST base URL and the live socket alike. */
+internal fun mistralGlobalUrl(url: String): String = url.replace("api.eu.mistral.ai", "api.mistral.ai", ignoreCase = true)
+
+/** [models] once for the EU and once for the worldwide endpoint, each pair side by side. */
+private fun inBothRegions(vararg models: String): List<String> = models.flatMap { listOf(it, it + MISTRAL_GLOBAL_SUFFIX) }
+
 /** The Voxtral model a file goes out with: the more accurate of the two, with speakers. */
 internal const val MISTRAL_FILE_MODEL = "voxtral-small-transcribe-3-1"
 
@@ -140,6 +152,8 @@ data class ProviderPreset(
      * Empty for everyone who serves the world from one address.
      */
     val regions: List<ProviderRegion> = emptyList(),
+    /** True where the region is chosen with each model (Mistral), so the editor shows no region field of its own. */
+    val regionPerModel: Boolean = false,
     /**
      * True where the provider keeps the data in the EU **by default**, in its own published words, so
      * the "EU" filter of the add-provider list can offer it. A provider that merely *offers* an EU
@@ -467,11 +481,11 @@ object ProviderRegistry {
         // accurate one and what a file goes out with (see [fileTranscriptionModel]). A stored 3.0 choice is still
         // served and stays as it is.
         defaultTranscriptionModel = "voxtral-mini-transcribe-3-1",
-        curatedTranscriptionModels = listOf("voxtral-mini-transcribe-3-1", MISTRAL_FILE_MODEL),
+        curatedTranscriptionModels = inBothRegions("voxtral-mini-transcribe-3-1", MISTRAL_FILE_MODEL),
         // Text cleanup: Small 4 is fast and cheap; Large 4, 5 Flash and 5 Nano are previews; Ministral 8B the smallest sensible one.
         // mistral-medium-3-5 and mistral-large-2512 (and their -latest aliases) are deprecated since 2026-10-31.
         defaultChatModel = "mistral-small-2603",
-        curatedChatModels = listOf(
+        curatedChatModels = inBothRegions(
             "mistral-small-2603", "mistral-5-flash", "mistral-5-nano", "mistral-large-4", "ministral-8b-2512",
         ),
         // Mistral's catalog is long and full of aliases, so the lists stay at these models.
@@ -488,7 +502,7 @@ object ProviderRegistry {
             "mistral-5-nano" to "Mistral 5 Nano",
             "mistral-large-4" to "Mistral Large",
             "ministral-8b-2512" to "Ministral 8B",
-        ),
+        ).flatMap { (id, name) -> listOf(id to "$name (EU)", id + MISTRAL_GLOBAL_SUFFIX to "$name (Global)") }.toMap(),
         // Realtime (#128): the raw WebSocket needs ?model=… (without it the handshake is refused with 403) and
         // speaks the messages of Mistral's Python SDK, see MistralRealtimeSession. -3 is the Voxtral 3 model as the API
         // takes it; the -3-0 of Mistral's model table is a catalog name the API refuses ("Invalid model").
@@ -496,11 +510,12 @@ object ProviderRegistry {
         realtimeApi = RealtimeApi.MISTRAL_VOXTRAL,
         // Realtime 3.1 (public preview) is the default, 3 stays selectable. 2602 is switched off on 2027-04-30.
         defaultRealtimeModel = MISTRAL_REALTIME_MODEL,
-        curatedRealtimeModels = listOf(MISTRAL_REALTIME_MODEL, "voxtral-mini-transcribe-realtime-3"),
-        // One choice for everything the account sends: dictation, files, cleanup and live. The EU endpoint costs 10 %
+        curatedRealtimeModels = inBothRegions(MISTRAL_REALTIME_MODEL, "voxtral-mini-transcribe-realtime-3"),
+        // The region hangs on the model ([MISTRAL_GLOBAL_SUFFIX]), so dictation, cleanup and live choose their own; a
+        // file follows the dictation model. The account itself stays at the EU address. The EU endpoint costs 10 %
         // more and serves only the models hosted there; a missing one is an error of its own
-        // ([DictateApiException.Kind.MODEL_NOT_IN_REGION]). Live names its socket itself, so that it can never
-        // stream past the region the rest of the account uses.
+        // ([DictateApiException.Kind.MODEL_NOT_IN_REGION]), never a quiet change of region.
+        regionPerModel = true,
         allowsCustomBaseUrl = true,
         regions = listOf(
             ProviderRegion("eu", MISTRAL_EU_BASE_URL, "wss://api.eu.mistral.ai/v1/audio/transcriptions/realtime"),
