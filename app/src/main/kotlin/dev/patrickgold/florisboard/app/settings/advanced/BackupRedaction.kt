@@ -80,6 +80,15 @@ object BackupRedaction {
     }
 
     /**
+     * [document] with the keys of [local] in readable form: the settings file holds them encrypted with a key
+     * that never leaves this phone, and an archive exported *with* credentials has to work on the next one.
+     */
+    fun withReadableKeys(document: String, local: ProviderAccounts): String =
+        rewrite(document) { line, type, key, value ->
+            if (key == ACCOUNTS_KEY) mapAccounts(type, key, value) { it.withoutSecrets().withSecretsFrom(local) } else line
+        }
+
+    /**
      * [document] with the secrets of [local] filled into any gap the keyring leaves — the repair that stops
      * a credential-free archive from blanking the keys already on the phone when it is merged in.
      *

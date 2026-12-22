@@ -1018,6 +1018,7 @@ object DictateController {
         DictateApiException.Kind.CONTENT_SIZE_LIMIT -> R.string.dictate__error_content_size_limit
         DictateApiException.Kind.TEXT_SIZE_LIMIT -> R.string.dictate__error_text_size_limit
         DictateApiException.Kind.FORMAT_NOT_SUPPORTED -> R.string.dictate__error_format_not_supported
+        DictateApiException.Kind.MODEL_NOT_IN_REGION -> R.string.dictate__error_model_not_in_region
         DictateApiException.Kind.TIMEOUT -> R.string.dictate__error_timeout
         DictateApiException.Kind.NETWORK -> R.string.dictate__error_network
         DictateApiException.Kind.SERVER_ERROR -> R.string.dictate__error_server
@@ -1105,7 +1106,8 @@ object DictateController {
     ): UiState.Error {
         val action = when {
             canResend && e.kind in EXPORTABLE_ERROR_KINDS -> ErrorAction.SAVE_AUDIO
-            canResend && e.kind.isRetryable -> ErrorAction.RESEND
+            // The recording is still good once another region or model is set.
+            canResend && (e.kind.isRetryable || e.kind == DictateApiException.Kind.MODEL_NOT_IN_REGION) -> ErrorAction.RESEND
             e.kind == DictateApiException.Kind.INVALID_API_KEY -> ErrorAction.OPEN_SETTINGS
             else -> ErrorAction.NONE
         }
@@ -1115,6 +1117,8 @@ object DictateController {
         // failure ("timeout") is next to useless on its own.
         val hint = suggestOnDevice
         val detail = listOfNotNull(
+            context.getString(R.string.dictate__providers_check_err_region)
+                .takeIf { e.kind == DictateApiException.Kind.MODEL_NOT_IN_REGION },
             e.message?.takeIf { it.isNotBlank() },
             defaultModelNote(context, stage, e.message),
         ).joinToString("\n\n").takeIf { it.isNotBlank() }

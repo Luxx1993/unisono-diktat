@@ -46,6 +46,7 @@ import dev.patrickgold.florisboard.app.FlorisPreferenceModel
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.LocalNavController
 import dev.patrickgold.florisboard.cacheManager
+import dev.patrickgold.florisboard.dictate.data.prefs.DictateLegacyMigrator
 import dev.patrickgold.florisboard.dictate.data.history.DictateHistoryEntry
 import dev.patrickgold.florisboard.dictate.data.history.DictateHistoryStore
 import dev.patrickgold.florisboard.dictate.data.prompts.PromptModel
@@ -182,6 +183,7 @@ fun RestoreScreen() = UnisonoPage(title = stringRes(R.string.backup_and_restore_
                     fileBasedStorage
                 }
                 FlorisPreferenceStore.import(importStrategy, reader).getOrThrow()
+                DictateLegacyMigrator.sealApiKeysIfNeeded()
             }
         }
         if (restoreFilesSelector.dictatePrompts) {

@@ -86,6 +86,7 @@ import dev.patrickgold.florisboard.dictate.data.prompts.PromptModel
 import dev.patrickgold.florisboard.dictate.data.prompts.PromptsDatabaseHelper
 import dev.patrickgold.florisboard.dictate.data.prompts.snippetBody
 import dev.patrickgold.florisboard.dictate.dictateProxyConfig
+import dev.patrickgold.florisboard.dictate.provider.DictateApiException
 import dev.patrickgold.florisboard.dictate.provider.DictateRewording
 import dev.patrickgold.florisboard.dictate.provider.Keyterms
 import dev.patrickgold.florisboard.dictate.provider.OpenAiCompatibleClient
@@ -318,7 +319,11 @@ fun TranscribeShareScreen(uris: List<Uri>, onClose: () -> Unit) {
             } catch (e: ImportTranscriber.NoSpeechException) {
                 error = context.getString(R.string.dictate__no_speech_detected)
             } catch (e: Exception) {
-                error = e.message ?: context.getString(R.string.dictate__file_read_error)
+                error = if ((e as? DictateApiException)?.kind == DictateApiException.Kind.MODEL_NOT_IN_REGION) {
+                    context.getString(R.string.dictate__providers_check_err_region)
+                } else {
+                    e.message ?: context.getString(R.string.dictate__file_read_error)
+                }
             } finally {
                 if (jobCount[0] == mine) {
                     busy = false

@@ -217,8 +217,8 @@ fun ModelPickerDialog(
                 ModelRow(
                     label = model,
                     price = when (kind) {
-                        ModelKind.TRANSCRIPTION -> ModelPrices.batchText(preset.id, model)
-                        ModelKind.CHAT -> ModelPrices.chatText(preset.id, model)
+                        ModelKind.TRANSCRIPTION -> ModelPrices.batchText(preset.id, model, baseUrl = preset.baseUrl)
+                        ModelKind.CHAT -> ModelPrices.chatText(preset.id, model, baseUrl = preset.baseUrl)
                     },
                     selected = model.equals(current, ignoreCase = true),
                     onClick = { onPick(model); onDismiss() },

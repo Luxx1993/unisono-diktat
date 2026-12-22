@@ -48,6 +48,12 @@ class DictateApiException(
          */
         TEXT_SIZE_LIMIT,
         FORMAT_NOT_SUPPORTED,
+
+        /**
+         * The chosen data region does not serve this model (Mistral's EU endpoint). Never answered by asking
+         * another region: where the audio goes is the user's choice, so this only says what to change.
+         */
+        MODEL_NOT_IN_REGION,
         TIMEOUT,
         NETWORK,
         SERVER_ERROR,

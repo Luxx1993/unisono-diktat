@@ -98,6 +98,7 @@ import dev.patrickgold.florisboard.dictate.provider.ProviderAccounts
 import dev.patrickgold.florisboard.dictate.provider.ProviderListing
 import dev.patrickgold.florisboard.dictate.provider.ProviderPreset
 import dev.patrickgold.florisboard.dictate.provider.ProviderRegion
+import dev.patrickgold.florisboard.dictate.provider.RegionModels
 import dev.patrickgold.florisboard.dictate.provider.ProviderRegistry
 import dev.patrickgold.florisboard.dictate.provider.TranscriptionApi
 import dev.patrickgold.florisboard.dictate.provider.chatModelFor
@@ -1196,7 +1197,8 @@ private fun checkOutcome(context: Context, check: ConnectionCheck): CheckOutcome
         headline = check.liveModelCount
             ?.let { context.stringRes(R.string.dictate__providers_check_credentials_ok, "count" to it.toString()) }
             ?: context.stringRes(R.string.dictate__providers_check_credentials_ok_nocount),
-        detail = context.stringRes(R.string.dictate__providers_check_credentials_untested),
+        detail = check.regionModels?.let { regionDetail(context, it) }
+            ?: context.stringRes(R.string.dictate__providers_check_credentials_untested),
     )
     ConnectionCheckScope.REWORDING -> CheckOutcome(
         ok = true,
@@ -1215,6 +1217,21 @@ private fun checkOutcome(context: Context, check: ConnectionCheck): CheckOutcome
     )
 }
 
+/** What the region's model list says about dictation, files and live, and the way out when one is missing. */
+private fun regionDetail(context: Context, models: RegionModels): String {
+    fun word(served: Boolean) =
+        context.stringRes(if (served) R.string.dictate__providers_check_region_yes else R.string.dictate__providers_check_region_no)
+    return listOfNotNull(
+        context.stringRes(
+            R.string.dictate__providers_check_region_models,
+            "dictation" to word(models.dictation), "file" to word(models.file), "live" to word(models.realtime),
+        ),
+        context.stringRes(R.string.dictate__providers_check_err_region)
+            .takeIf { !models.dictation || !models.file },
+        context.stringRes(R.string.dictate__providers_check_credentials_untested),
+    ).joinToString("\n")
+}
+
 /**
  * Turns a failed check into a verdict plus the next thing to do.
  *
@@ -1229,6 +1246,7 @@ private fun failureOutcome(context: Context, e: Exception, transcription: Boolea
         when (kind) {
             DictateApiException.Kind.INVALID_API_KEY -> R.string.dictate__providers_check_err_auth
             DictateApiException.Kind.QUOTA_EXCEEDED -> R.string.dictate__providers_check_err_quota
+            DictateApiException.Kind.MODEL_NOT_IN_REGION -> R.string.dictate__providers_check_err_region
             DictateApiException.Kind.NETWORK -> R.string.dictate__providers_check_err_network
             DictateApiException.Kind.TIMEOUT -> R.string.dictate__providers_check_err_timeout
             DictateApiException.Kind.SERVER_ERROR -> R.string.dictate__providers_check_err_server

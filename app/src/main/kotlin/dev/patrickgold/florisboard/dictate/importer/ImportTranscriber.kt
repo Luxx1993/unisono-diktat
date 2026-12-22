@@ -431,7 +431,11 @@ object ImportTranscriber {
                 // Speakers are an extra, never the price of the transcript: should a provider refuse
                 // the diarization fields themselves (a renamed field, a model without it), the same
                 // piece is asked for once more as plain text.
-                if (!diarize || e.httpStatus !in REFUSED_REQUEST_STATUSES) throw e
+                if (!diarize || e.httpStatus !in REFUSED_REQUEST_STATUSES ||
+                    e.kind == DictateApiException.Kind.MODEL_NOT_IN_REGION
+                ) {
+                    throw e
+                }
                 Log.i(LOG_TAG, "import: diarization refused (${e.httpStatus}), retrying without")
                 client.transcribe(request.copy(diarize = false))
             }
@@ -475,6 +479,7 @@ object ImportTranscriber {
     ): String = fileTranscriptionModel(
         preset.transcriptionApi,
         account.transcriptionModel.ifBlank { preset.defaultTranscriptionModel ?: "" },
+        baseUrlFor(account, preset),
     )
 
     /** The provider this import uses: the one configured for transcription, like every other path. */

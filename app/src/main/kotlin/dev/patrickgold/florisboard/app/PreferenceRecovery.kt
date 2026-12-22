@@ -12,6 +12,7 @@ package dev.patrickgold.florisboard.app
 
 import android.content.Context
 import android.util.Log
+import dev.patrickgold.florisboard.dictate.data.prefs.DictateLegacyMigrator
 import dev.patrickgold.jetpref.datastore.runtime.AndroidAppDataStorage
 import dev.patrickgold.jetpref.datastore.runtime.FileBasedStorage
 import dev.patrickgold.jetpref.datastore.runtime.ImportStrategy
@@ -93,6 +94,7 @@ object PreferenceRecovery {
         val aside = asideFile(context)
         if (!aside.canRead()) return Result.failure(IOException("still unreadable"))
         return FlorisPreferenceStore.import(ImportStrategy.Erase, FileBasedStorage(aside.path)).onSuccess {
+            DictateLegacyMigrator.sealApiKeysIfNeeded()
             aside.delete()
             refresh(context)
         }

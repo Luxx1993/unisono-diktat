@@ -108,7 +108,10 @@ object RealtimeClient {
         RealtimeApi.GEMINI ->
             GeminiRealtimeSession(wsClient, apiKey, model, language, callbacks, expectedLanguages)
                 .also { it.connect() }
-        RealtimeApi.MISTRAL_VOXTRAL -> MistralRealtimeSession(wsClient, apiKey, model, language, callbacks).also { it.connect() }
+        RealtimeApi.MISTRAL_VOXTRAL ->
+            // The region's socket; without one the preset's default region, never the global endpoint by accident.
+            (if (baseUrl == null) MistralRealtimeSession(wsClient, apiKey, model, language, callbacks)
+            else MistralRealtimeSession(wsClient, apiKey, model, language, callbacks, baseUrl)).also { it.connect() }
         RealtimeApi.XAI -> XaiRealtimeSession(wsClient, apiKey, model, language, callbacks).also { it.connect() }
         RealtimeApi.GLADIA ->
             GladiaRealtimeSession(wsClient, apiKey, model, language, callbacks, expectedLanguages)
@@ -823,7 +826,7 @@ internal class MistralRealtimeSession(
     private val transcript = StringBuilder()
     @Volatile private var done = false
 
-    private companion object { const val URL = "wss://api.mistral.ai/v1/audio/transcriptions/realtime" }
+    private companion object { const val URL = "wss://api.eu.mistral.ai/v1/audio/transcriptions/realtime" }
 
     internal fun url(): String = "$endpoint?model=" + URLEncoder.encode(model, "UTF-8")
 
@@ -1506,4 +1509,10 @@ internal fun assemblyRealtimeUrl(model: String, keyterms: List<String>): String 
 }
 
 internal fun isMistralVoxtral(baseUrl: String, model: String): Boolean =
-    baseUrl.contains("api.mistral.ai", ignoreCase = true) && model.lowercase().startsWith("voxtral")
+    isMistralHost(baseUrl) && model.lowercase().startsWith("voxtral")
+
+/** Mistral's own API, in either region. */
+internal fun isMistralHost(baseUrl: String): Boolean =
+    baseUrl.contains("api.mistral.ai", ignoreCase = true) || isMistralEu(baseUrl)
+
+internal fun isMistralEu(baseUrl: String): Boolean = baseUrl.contains("api.eu.mistral.ai", ignoreCase = true)

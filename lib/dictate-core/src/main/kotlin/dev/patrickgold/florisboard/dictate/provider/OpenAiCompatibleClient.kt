@@ -367,7 +367,11 @@ class OpenAiCompatibleClient(
             // itself (a term it will not take, a model without the field) is asked once more without it.
             val sentNatively = request.keyterms.isNotEmpty() &&
                 keytermSupport(config.transcriptionApi, config.normalizedBaseUrl, request.model) == KeytermSupport.NATIVE
-            if (!sentNatively || e.httpStatus !in KEYTERM_REFUSED_STATUSES) throw e
+            if (!sentNatively || e.httpStatus !in KEYTERM_REFUSED_STATUSES ||
+                e.kind == DictateApiException.Kind.MODEL_NOT_IN_REGION
+            ) {
+                throw e
+            }
             transcribeByApi(request.copy(keyterms = emptyList()), onRetry)
         }
     }
@@ -1593,8 +1597,46 @@ class OpenAiCompatibleClient(
                 executeForBody(request, maxRetries = 1)
                 return ConnectionCheck(scope)
             }
-            else -> return ConnectionCheck(scope, liveModelCount = listModels().size)
+            else -> {
+                if (isMistralHost(config.normalizedBaseUrl)) return checkMistralRegion(scope)
+                return ConnectionCheck(scope, liveModelCount = listModels().size)
+            }
         }
+    }
+
+    /**
+     * Mistral's regions serve different models, so the check reads the list of the one that is set and answers for
+     * dictation, files and live separately. An alias counts: the list may name a model by its dated id.
+     */
+    private suspend fun checkMistralRegion(scope: ConnectionCheckScope): ConnectionCheck {
+        val request = Request.Builder().url(config.normalizedBaseUrl + "models").headers(authHeaders()).get().build()
+        val entries = (decode(JsonObject.serializer(), executeForBody(request, maxRetries = 1))["data"] as? JsonArray)
+            .orEmpty().filterIsInstance<JsonObject>()
+        val names = entries.flatMap { entry ->
+            listOf(entry["id"]) + (entry["aliases"] as? JsonArray).orEmpty()
+        }.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet()
+        return ConnectionCheck(
+            scope,
+            liveModelCount = entries.size,
+            regionModels = RegionModels(
+                dictation = ProviderRegistry.MISTRAL.defaultTranscriptionModel in names,
+                file = MISTRAL_FILE_MODEL in names,
+                realtime = MISTRAL_REALTIME_MODEL in names,
+            ),
+        )
+    }
+
+    /** [error] as [DictateApiException.Kind.MODEL_NOT_IN_REGION] when Mistral's EU endpoint refused the model itself. */
+    private fun regionAware(error: DictateApiException): DictateApiException {
+        if (!isMistralEu(config.normalizedBaseUrl) || error.httpStatus !in MODEL_REFUSED_STATUSES) return error
+        val said = "${error.code} ${error.message}".lowercase()
+        val aboutModel = said.contains("invalid model") || said.contains("invalid_model") ||
+            (said.contains("model") && (said.contains("not found") || said.contains("does not exist") ||
+                said.contains("not available") || said.contains("not supported") || said.contains("unknown")))
+        if (!aboutModel) return error
+        return DictateApiException(
+            DictateApiException.Kind.MODEL_NOT_IN_REGION, error.message, error, error.httpStatus, error.code,
+        )
     }
 
     /**
@@ -1728,11 +1770,13 @@ class OpenAiCompatibleClient(
                         val body = resp.body.string()
                         if (!resp.isSuccessful) {
                             val error = parseError(body)
-                            throw DictateApiException.fromHttp(
-                                status = resp.code,
-                                message = error?.message ?: body.take(500),
-                                code = error?.code,
-                                type = error?.type,
+                            throw regionAware(
+                                DictateApiException.fromHttp(
+                                    status = resp.code,
+                                    message = error?.message ?: body.take(500),
+                                    code = error?.code,
+                                    type = error?.type,
+                                ),
                             )
                         }
                         body
@@ -2594,6 +2638,9 @@ class OpenAiCompatibleClient(
 
         /** Statuses a provider answers a request body it will not take with; see [transcribe]. */
         private val KEYTERM_REFUSED_STATUSES = setOf(400, 422)
+
+        /** Statuses a region answers a model with that it does not serve; see [regionAware]. */
+        private val MODEL_REFUSED_STATUSES = setOf(400, 403, 404, 422)
 
         /** A query value, with spaces as `%20` rather than the form encoding's `+`. */
         private fun urlEncode(value: String): String =

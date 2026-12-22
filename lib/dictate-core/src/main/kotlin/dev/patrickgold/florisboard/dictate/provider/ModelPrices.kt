@@ -60,6 +60,8 @@ object ModelPrices {
         "gladia|solaria-3" to p(0.16),
         "gladia|solaria-1" to p(0.27),
         "openai|gpt-transcribe" to p(0.2407),
+        "mistral|voxtral-mini-transcribe-3-1" to p(0.1872),
+        "mistral|voxtral-small-transcribe-3-1" to p(0.214),
         "mistral|voxtral-mini-transcribe-3" to p(0.1872),
         "mistral|voxtral-small-transcribe-3" to p(0.214),
         "elevenlabs|scribe_v2" to p(0.1783),
@@ -330,20 +332,24 @@ object ModelPrices {
      * What a router adds on top of the provider's price: OpenRouter passes prices through and takes 5.5 % when the
      * balance is topped up. Null for providers that bill their listed price.
      */
-    fun surcharge(providerId: String): String? = SURCHARGES[providerId]
+    fun surcharge(providerId: String, baseUrl: String = ""): String? = when {
+        // Mistral's regional endpoints cost 1.1 times the list price (docs read 2026-12-22).
+        providerId == "mistral" && isMistralEu(baseUrl) -> "+10 % (EU)"
+        else -> SURCHARGES[providerId]
+    }
 
     private val SURCHARGES = mapOf("openrouter" to "+5,5 %")
 
     /** The file price of a model as the picker shows it, with the router surcharge behind it; null without a price. */
-    fun batchText(providerId: String, model: String, locale: Locale = Locale.getDefault()): String? =
-        withSurcharge(providerId, format(batchPrice(providerId, model), locale))
+    fun batchText(providerId: String, model: String, locale: Locale = Locale.getDefault(), baseUrl: String = ""): String? =
+        withSurcharge(providerId, baseUrl, format(batchPrice(providerId, model), locale))
 
     /** The text model price as the picker shows it, with the router surcharge behind it; null without a price. */
-    fun chatText(providerId: String, model: String, locale: Locale = Locale.getDefault()): String? =
-        withSurcharge(providerId, formatChat(chatPrice(providerId, model), locale))
+    fun chatText(providerId: String, model: String, locale: Locale = Locale.getDefault(), baseUrl: String = ""): String? =
+        withSurcharge(providerId, baseUrl, formatChat(chatPrice(providerId, model), locale))
 
-    private fun withSurcharge(providerId: String, text: String?): String? =
-        if (text == null) null else surcharge(providerId)?.let { "$text $it" } ?: text
+    private fun withSurcharge(providerId: String, baseUrl: String, text: String?): String? =
+        if (text == null) null else surcharge(providerId, baseUrl)?.let { "$text $it" } ?: text
 
     fun batchPrice(providerId: String, model: String): Price? = batch[key(providerId, model)]
 

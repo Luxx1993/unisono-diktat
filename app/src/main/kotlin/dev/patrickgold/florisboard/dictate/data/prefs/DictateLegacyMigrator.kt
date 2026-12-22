@@ -22,6 +22,7 @@ import dev.patrickgold.florisboard.dictate.provider.ProviderAccount
 import dev.patrickgold.florisboard.dictate.provider.LEGACY_ASSEMBLY_SYNC_ID
 import dev.patrickgold.florisboard.dictate.provider.ProviderAccounts
 import dev.patrickgold.florisboard.dictate.provider.ProviderRegistry
+import dev.patrickgold.florisboard.dictate.provider.SealedAccountsSerializer
 import dev.patrickgold.florisboard.dictate.provider.ProxyConfig
 import java.net.Proxy
 import java.util.Locale
@@ -292,6 +293,22 @@ object DictateLegacyMigrator {
         val keyring = prefs.dictate.providerAccounts.get()
         val updated = keyring.replaceRetiredModels()
         if (updated !== keyring) prefs.dictate.providerAccounts.set(updated)
+    }
+
+    /**
+     * Encrypts API keys that are still readable in the settings file (December 2026), and empties the two old
+     * settings the keyring took its first keys from. Runs on every start and after a restore, and writes only
+     * when there is something to encrypt.
+     */
+    @Suppress("DEPRECATION")
+    suspend fun sealApiKeysIfNeeded() {
+        val prefs by FlorisPreferenceStore
+        if (SealedAccountsSerializer.Default.holdsPlainKeys) {
+            prefs.dictate.providerAccounts.set(prefs.dictate.providerAccounts.get())
+        }
+        if (!prefs.dictate.providerAccountsMigrated.get()) return
+        if (prefs.dictate.apiKey.get().isNotEmpty()) prefs.dictate.apiKey.set("")
+        if (prefs.dictate.rewordingApiKey.get().isNotEmpty()) prefs.dictate.rewordingApiKey.set("")
     }
 
     /**

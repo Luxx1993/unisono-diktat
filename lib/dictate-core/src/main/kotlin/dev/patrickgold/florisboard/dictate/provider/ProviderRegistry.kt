@@ -32,6 +32,15 @@ data class ProviderRegion(
     val realtimeUrl: String? = null,
 )
 
+/** Mistral's EU endpoint, the default region of the account. */
+internal const val MISTRAL_EU_BASE_URL = "https://api.eu.mistral.ai/v1/"
+
+/** The Voxtral model a file goes out with: the more accurate of the two, with speakers. */
+internal const val MISTRAL_FILE_MODEL = "voxtral-small-transcribe-3-1"
+
+/** The live model of the same generation, checked for its region on its own. */
+internal const val MISTRAL_REALTIME_MODEL = "voxtral-mini-transcribe-realtime-3-1"
+
 /**
  * A selectable provider option shown to the user.
  *
@@ -440,16 +449,18 @@ object ProviderRegistry {
     val MISTRAL = ProviderPreset(
         id = "mistral",
         displayName = "Mistral AI",
-        baseUrl = "https://api.mistral.ai/v1/",
+        // The EU endpoint is the default (December 2026): the global one "does not commit to a specific inference
+        // location" (Mistral's data-residency docs), and nothing here ever switches from one to the other by itself.
+        baseUrl = MISTRAL_EU_BASE_URL,
         // Voxtral transcription via the standard OpenAI multipart endpoint (/v1/audio/transcriptions).
         capabilities = CHAT_AND_STT,
         supportsDynamicModels = true,
         apiKeyUrl = "https://console.mistral.ai/api-keys",
-        // Voxtral 3 (Mistral docs, 2026-11): Mini is the default, Small the most accurate. voxtral-mini-latest points at
-        // voxtral-mini-2602, deprecated on 2026-10-31 and switched off on 2027-04-30; a stored choice of it moves to
-        // Mini 3 (RETIRED_MODELS in the app).
-        defaultTranscriptionModel = "voxtral-mini-transcribe-3",
-        curatedTranscriptionModels = listOf("voxtral-mini-transcribe-3", "voxtral-small-transcribe-3"),
+        // Voxtral 3.1 (Mistral docs, 2026-12, public preview): Mini is the fast default for dictation, Small the more
+        // accurate one and what a file goes out with (see [fileTranscriptionModel]). A stored 3.0 choice is still
+        // served and stays as it is.
+        defaultTranscriptionModel = "voxtral-mini-transcribe-3-1",
+        curatedTranscriptionModels = listOf("voxtral-mini-transcribe-3-1", MISTRAL_FILE_MODEL),
         // Text cleanup: Small 4 is fast and cheap; Large 4 is a preview; Ministral 8B the smallest sensible one.
         // mistral-medium-3-5 and mistral-large-2512 (and their -latest aliases) are deprecated since 2026-10-31.
         defaultChatModel = "mistral-small-2603",
@@ -462,10 +473,15 @@ object ProviderRegistry {
         // 2602 is deprecated since 2026-10-31 (off 2027-04-30); Voxtral 3 realtime is the default.
         defaultRealtimeModel = "voxtral-mini-transcribe-realtime-3",
         curatedRealtimeModels = listOf("voxtral-mini-transcribe-realtime-3"),
-        // "By default, your data is hosted in the European Union" (Mistral help centre, updated
-        // 2026-08-12). The same page names a separate US endpoint, which this base URL is not, and
-        // subprocessors outside the EU for some features.
-        hostedInEu = true,
+        // One choice for everything the account sends: dictation, files, cleanup and live. The EU endpoint costs 10 %
+        // more and serves only the models hosted there; a missing one is an error of its own
+        // ([DictateApiException.Kind.MODEL_NOT_IN_REGION]). Live names its socket itself, so that it can never
+        // stream past the region the rest of the account uses.
+        allowsCustomBaseUrl = true,
+        regions = listOf(
+            ProviderRegion("eu", MISTRAL_EU_BASE_URL, "wss://api.eu.mistral.ai/v1/audio/transcriptions/realtime"),
+            ProviderRegion("global", "https://api.mistral.ai/v1/", "wss://api.mistral.ai/v1/audio/transcriptions/realtime"),
+        ),
     )
 
     val SONIOX = ProviderPreset(

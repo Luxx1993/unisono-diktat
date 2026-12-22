@@ -60,4 +60,9 @@ data class ConnectionCheck(
     val scope: ConnectionCheckScope,
     val liveModelCount: Int? = null,
     val transcript: String? = null,
+    /** What the chosen region serves, where the provider's regions differ (Mistral); null everywhere else. */
+    val regionModels: RegionModels? = null,
 )
+
+/** Whether the region's own model list names the models for dictation, for files and for live. */
+data class RegionModels(val dictation: Boolean, val file: Boolean, val realtime: Boolean)

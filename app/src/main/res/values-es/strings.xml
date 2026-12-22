@@ -265,6 +265,7 @@
     <string name="dictate__error_content_size_limit">Grabación demasiado larga o grande</string>
     <string name="dictate__error_text_size_limit">Texto demasiado largo para reformular</string>
     <string name="dictate__error_format_not_supported">Formato de audio no compatible</string>
+    <string name="dictate__error_model_not_in_region">Modelo no disponible en esta región</string>
     <string name="dictate__error_timeout">Tiempo de espera agotado</string>
     <string name="dictate__error_timeout_on_device">Transcripción en el dispositivo demasiado lenta</string>
     <string name="dictate__error_network">Sin conexión a internet</string>
@@ -330,6 +331,10 @@
     <string name="dictate__providers_check_err_timeout">Sin respuesta a tiempo. El proveedor puede estar ocupado: inténtalo de nuevo.</string>
     <string name="dictate__providers_check_err_server">El proveedor informa de un error propio. Aquí no hay nada que cambiar; inténtalo más tarde.</string>
     <string name="dictate__providers_check_err_format">El proveedor rechazó la muestra de audio. Puede que no acepte este formato.</string>
+    <string name="dictate__providers_check_err_region">Este modelo no está disponible en la región elegida. Elige otro modelo o cambia la región en los ajustes del proveedor. diktat nunca cambia de región por su cuenta.</string>
+    <string name="dictate__providers_check_region_models">Según la lista de modelos de esta región: dictado (Voxtral Mini 3.1): {dictation}. Archivos (Voxtral Small 3.1): {file}. En directo (Voxtral Realtime 3.1): {live}.</string>
+    <string name="dictate__providers_check_region_yes">sí</string>
+    <string name="dictate__providers_check_region_no">no</string>
     <string name="dictate__providers_check_err_unknown">La petición ha fallado.</string>
     <string name="dictate__providers_azure_link_signup">Crear una cuenta de Azure</string>
     <string name="dictate__providers_azure_link_portal">Portal de Azure</string>
@@ -971,4 +976,8 @@
     <string name="whats_new__widgets_text">Un widget para la pantalla de inicio: dicta una nota, transcribe un archivo o abre tus notas. Su diseño se adapta al tamaño, desde una fila hasta cuatro teclas grandes. Mantén pulsada la pantalla de inicio › Widgets › diktat.</string>
     <string name="whats_new__widget_pin_title">Widget con un toque</string>
     <string name="whats_new__widget_pin_text">Ajustes › Añadir widget coloca el widget de diktat directamente en la pantalla de inicio, sin pasar por la lista de widgets.</string>
+    <string name="whats_new__voxtral_title">Voxtral 3.1 de Mistral</string>
+    <string name="whats_new__voxtral_text">El dictado con Mistral usa ahora Voxtral Mini 3.1, o Small 3.1 si lo eliges. «Transcribir un archivo» usa siempre Small 3.1 con hablantes y marcas de tiempo. Lo nuevo es la región: Mistral funciona ahora en la UE de forma predeterminada, con un precio un 10 % más alto. Puedes cambiar a Todo el mundo en los ajustes del proveedor; la prueba de conexión muestra qué ofrece tu región.</string>
+    <string name="whats_new__sealed_keys_title">Claves API cifradas</string>
+    <string name="whats_new__sealed_keys_text">Tus claves API se guardan ahora cifradas en el teléfono. Al cambiar de teléfono, llévalas con la copia de seguridad de la aplicación o con tu cuenta de Unisono; la copia de Android ya no las contiene de forma legible.</string>
 </resources>
