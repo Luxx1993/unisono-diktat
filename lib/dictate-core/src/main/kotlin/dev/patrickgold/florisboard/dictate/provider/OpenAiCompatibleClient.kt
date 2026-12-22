@@ -326,7 +326,7 @@ class OpenAiCompatibleClient(
         val body = executeForBody(httpRequest)
         val response = decode(ChatCompletionResponseDto.serializer(), body)
         val choice = response.choices.firstOrNull()
-        val text = choice?.message?.content.orEmpty()
+        val text = choice?.message?.text.orEmpty()
         // No text is never an answer here — this endpoint only ever runs a rewording, and "" is not one.
         // Two ways to arrive: some OpenAI-compatible gateways (notably OpenRouter) report errors as HTTP
         // 200 with an empty `choices` array and an `{ "error": { ... } }` envelope; and a reasoning model
@@ -635,7 +635,7 @@ class OpenAiCompatibleClient(
             .build()
         val body = executeForBody(httpRequest, onRetry = onRetry)
         val response = decode(ChatCompletionResponseDto.serializer(), body)
-        val text = response.choices.firstOrNull()?.message?.content.orEmpty()
+        val text = response.choices.firstOrNull()?.message?.text.orEmpty()
         if (text.isBlank() && response.choices.isEmpty()) {
             val message = extractErrorMessage(body)
             throw DictateApiException(DictateApiException.Kind.UNKNOWN, message ?: "Empty response from provider")
@@ -2039,7 +2039,8 @@ class OpenAiCompatibleClient(
 
     @Serializable
     private data class ResponseMessageDto(
-        val content: String? = null,
+        /** Plain text, or a list of chunks from Mistral's reasoning models (`thinking`, then `text`); read as [text]. */
+        val content: JsonElement? = null,
         /**
          * The model's thinking, when the gateway hands it over. OpenRouter and most OpenAI-compatible
          * gateways call it `reasoning`, the DeepSeek-shaped ones `reasoning_content`.
@@ -2056,9 +2057,21 @@ class OpenAiCompatibleClient(
         val reasoning: JsonElement? = null,
         @SerialName("reasoning_content") val reasoningContent: JsonElement? = null,
     ) {
+        /** The answer itself, without any thinking. */
+        val text: String
+            get() = when (content) {
+                is JsonPrimitive -> content.contentOrNull.orEmpty()
+                is JsonArray -> content.filter { it.chunkType() == "text" }
+                    .joinToString("") { ((it as JsonObject)["text"] as? JsonPrimitive)?.contentOrNull.orEmpty() }
+                else -> ""
+            }
+
         /** Whether the model thought out loud, whatever shape the gateway put that in. */
         val thought: Boolean
-            get() = reasoning.hasContent() || reasoningContent.hasContent()
+            get() = reasoning.hasContent() || reasoningContent.hasContent() ||
+                (content as? JsonArray).orEmpty().any { it.chunkType() == "thinking" }
+
+        private fun JsonElement.chunkType(): String? = ((this as? JsonObject)?.get("type") as? JsonPrimitive)?.contentOrNull
 
         private fun JsonElement?.hasContent(): Boolean = when (this) {
             null, JsonNull -> false
