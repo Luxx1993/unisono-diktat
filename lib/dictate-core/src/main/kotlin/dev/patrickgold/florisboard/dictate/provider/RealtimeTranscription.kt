@@ -52,6 +52,12 @@ interface RealtimeSession {
 
     /** Abort the session immediately without awaiting a final result (e.g. the user cancelled). */
     fun cancel()
+
+    /**
+     * Whether the provider says itself when the last word is out, so that silence after [finish] is a lost
+     * connection rather than the end: the recording is then transcribed as a file.
+     */
+    val confirmsEnd: Boolean get() = false
 }
 
 /**

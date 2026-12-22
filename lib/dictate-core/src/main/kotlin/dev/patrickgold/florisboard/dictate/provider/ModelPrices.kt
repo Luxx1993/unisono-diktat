@@ -87,6 +87,7 @@ object ModelPrices {
         "deepgram|flux-general-multi" to p(0.4173),
         "elevenlabs|scribe_v2_realtime" to p(0.1962),
         "elevenlabs|scribe_v3_live" to p(0.1962),
+        "mistral|voxtral-mini-transcribe-realtime-3-1" to p(0.428),
         "mistral|voxtral-mini-transcribe-realtime-3" to p(0.428),
         "openai|gpt-live-transcribe" to p(0.9095),
         "openai|gpt-realtime-whisper" to p(0.9095),
@@ -347,6 +348,10 @@ object ModelPrices {
     /** The text model price as the picker shows it, with the router surcharge behind it; null without a price. */
     fun chatText(providerId: String, model: String, locale: Locale = Locale.getDefault(), baseUrl: String = ""): String? =
         withSurcharge(providerId, baseUrl, formatChat(chatPrice(providerId, model), locale))
+
+    /** The live price of a model as the picker shows it; null without a price. */
+    fun realtimeText(providerId: String, model: String, locale: Locale = Locale.getDefault(), baseUrl: String = ""): String? =
+        withSurcharge(providerId, baseUrl, format(realtimePrice(providerId, model), locale))
 
     private fun withSurcharge(providerId: String, baseUrl: String, text: String?): String? =
         if (text == null) null else surcharge(providerId, baseUrl)?.let { "$text $it" } ?: text

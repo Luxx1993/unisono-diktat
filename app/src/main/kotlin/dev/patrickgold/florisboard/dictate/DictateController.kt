@@ -712,6 +712,10 @@ object DictateController {
     private const val REALTIME_TAIL_IDLE_MS = 1_200L
     private const val REALTIME_TAIL_MAX_MS = 8_000L
 
+    // The silence granted to a provider that names the end itself ([RealtimeSession.confirmsEnd]): running it
+    // out means the connection is gone, and the recording is transcribed as a file.
+    private const val REALTIME_CONFIRM_IDLE_MS = 3_000L
+
     // How long a lost microphone (#411) is left to settle before the route is decided again. A single
     // disconnect arrives as a burst of removals and the audio service needs a moment to agree on what is
     // left, so re-routing on the first event would only mean re-routing again on the third.
@@ -2697,7 +2701,10 @@ object DictateController {
                     showLive(realtimeFinal.toString())
                 }
             }
-            override fun onError(t: Throwable) { realtimeFailed = true }
+            override fun onError(t: Throwable) {
+                realtimeFailed = true
+                DiagLog.i("Dictate", "realtime failed: ${t.message?.take(200)}")
+            }
             override fun onClosed() { closed.complete(Unit) }
         }
         val session = runCatching {
@@ -2747,11 +2754,12 @@ object DictateController {
      * provider with nothing left to say goes quiet and we commit, one that is still working keeps sending
      * and we keep listening.
      *
-     * Returns false in the one case where the stream was cut rather than finished: still producing text
-     * when the hard cap ran out. The transcript is then known to be missing its end, and the caller has a
+     * Returns false where the stream was cut rather than finished: still producing text when the hard cap ran
+     * out, or silent without the end a provider with [confirmsEnd] would have named. The transcript is then known to be missing its end, and the caller has a
      * complete recording to transcribe instead.
      */
-    private suspend fun awaitRealtimeTail(closed: CompletableDeferred<Unit>?): Boolean {
+    private suspend fun awaitRealtimeTail(closed: CompletableDeferred<Unit>?, confirmsEnd: Boolean): Boolean {
+        val idleMs = if (confirmsEnd) REALTIME_CONFIRM_IDLE_MS else REALTIME_TAIL_IDLE_MS
         val startedAt = SystemClock.elapsedRealtime()
         // Whatever the provider said while the microphone was open says nothing about how long its closing
         // words will take, so the idle window starts fresh at the stop.
@@ -2759,7 +2767,7 @@ object DictateController {
         var endedBy = "cap"
         while (true) {
             val now = SystemClock.elapsedRealtime()
-            val idleUntil = realtimeLastTextAt + REALTIME_TAIL_IDLE_MS
+            val idleUntil = realtimeLastTextAt + idleMs
             val until = minOf(idleUntil, startedAt + REALTIME_TAIL_MAX_MS)
             if (until <= now) {
                 if (idleUntil <= now) endedBy = "silence"
@@ -2774,7 +2782,7 @@ object DictateController {
             LATENCY_LOG_TAG,
             "phase=realtimeTail endedBy=$endedBy phaseMs=${SystemClock.elapsedRealtime() - startedAt}",
         )
-        return endedBy != "cap"
+        return endedBy == "provider" || (endedBy == "silence" && !confirmsEnd)
     }
 
     /**
@@ -2815,7 +2823,7 @@ object DictateController {
                 // last word or two of a dictation only reach us in the closing segment, so a fixed budget
                 // committed a sentence one word short whenever the stream was running behind (#372). So
                 // the clock is restarted by every piece of text and only silence ends it early.
-                val tailComplete = awaitRealtimeTail(closed)
+                val tailComplete = awaitRealtimeTail(closed, session?.confirmsEnd == true)
                 runCatching { session?.cancel() }
                 // From here the transcript is read, and nothing that arrives later may touch the field.
                 // `close(1000)` keeps frames coming until the server's own close, and a final that lands
@@ -2839,7 +2847,7 @@ object DictateController {
                         LATENCY_LOG_TAG,
                         "phase=realtimeFallback reason=" + when {
                             realtimeFailed -> "streamFailed"
-                            !tailComplete -> "tailCap"
+                            !tailComplete -> "tailIncomplete"
                             else -> "emptyTranscript"
                         },
                     )

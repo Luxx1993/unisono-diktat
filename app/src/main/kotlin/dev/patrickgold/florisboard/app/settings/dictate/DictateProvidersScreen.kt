@@ -971,6 +971,7 @@ internal fun ProviderEditorDialog(
     if (showRealtimePicker && preset != null) {
         RealtimeModelPickerDialog(
             providerId = preset.id,
+            baseUrl = effectivePreset.baseUrl,
             models = preset.curatedRealtimeModels,
             default = preset.defaultRealtimeModel,
             current = realtimeModel,
@@ -991,6 +992,7 @@ internal fun ProviderEditorDialog(
 @Composable
 private fun RealtimeModelPickerDialog(
     providerId: String,
+    baseUrl: String,
     models: List<String>,
     default: String?,
     current: String,
@@ -1004,7 +1006,7 @@ private fun RealtimeModelPickerDialog(
     ) {
         models.forEach { model ->
             val isDefault = model == default
-            val price = ModelPrices.format(ModelPrices.realtimePrice(providerId, model))
+            val price = ModelPrices.realtimeText(providerId, model, baseUrl = baseUrl)
             UChoiceOption(
                 title = model,
                 subtitle = listOfNotNull(if (isDefault) stringRes(R.string.dictate__providers_realtime_model_default) else null, price)

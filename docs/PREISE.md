@@ -45,6 +45,8 @@ Quelle: die Preisseiten der Anbieter, abgerufen am 21.10.2026, aktualisiert am 1
 | Gladia | solaria-3 | 0,16 |
 | Gladia | solaria-1 | 0,27 |
 | OpenAI | gpt-transcribe | 0,2407 |
+| Mistral | voxtral-mini-transcribe-3-1 | 0,1872 (EU +10 %) |
+| Mistral | voxtral-small-transcribe-3-1 | 0,214 (EU +10 %) |
 | Mistral | voxtral-mini-transcribe-3 | 0,1872 |
 | Mistral | voxtral-small-transcribe-3 | 0,214 |
 | ElevenLabs | scribe_v2 | 0,1783 |
@@ -70,7 +72,8 @@ Quelle: die Preisseiten der Anbieter, abgerufen am 21.10.2026, aktualisiert am 1
 | Deepgram | flux-general-multi | 0,4173 |
 | ElevenLabs | scribe_v2_realtime | 0,1962 |
 | ElevenLabs | scribe_v3_live | 0,1962 |
-| Mistral | voxtral-mini-transcribe-realtime-3 | 0,428 |
+| Mistral | voxtral-mini-transcribe-realtime-3-1 | 0,428 (EU +10 %) |
+| Mistral | voxtral-mini-transcribe-realtime-3 | 0,428 (EU +10 %) |
 | Gladia | solaria-1 | 0,68 |
 
 ## Weitere Spracherkennungs-Modelle

@@ -365,7 +365,7 @@
     <string name="dictate__providers_check_err_server">Der Anbieter meldet einen eigenen Fehler. Hier gibt es nichts zu ändern; versuch es später noch einmal.</string>
     <string name="dictate__providers_check_err_format">Der Anbieter hat die Sprachprobe abgelehnt. Er nimmt dieses Format womöglich nicht an.</string>
     <string name="dictate__providers_check_err_region">Dieses Modell gibt es in der gewählten Region nicht. Wähle ein anderes Modell oder stelle die Region in den Einstellungen des Anbieters um. diktat wechselt nie von selbst.</string>
-    <string name="dictate__providers_check_region_models">Laut Modellliste dieser Region: Diktat (Voxtral Mini 3.1): {dictation}. Datei (Voxtral Small 3.1): {file}. Live (Voxtral Realtime 3.1): {live}.</string>
+    <string name="dictate__providers_check_region_models">In dieser Region: Diktat (Voxtral Mini 3.1): {dictation}. Datei (Voxtral Small 3.1): {file}. Live (Voxtral Realtime 3.1): {live}.</string>
     <string name="dictate__providers_check_region_yes">ja</string>
     <string name="dictate__providers_check_region_no">nein</string>
     <string name="dictate__providers_check_err_unknown">Die Anfrage ist fehlgeschlagen.</string>
@@ -980,7 +980,7 @@
     <string name="whats_new__widget_pin_title">Widget mit einem Tipp</string>
     <string name="whats_new__widget_pin_text">Einstellungen › Widget hinzufügen legt das diktat-Widget direkt auf den Startbildschirm, ohne Umweg über die Widget-Liste.</string>
     <string name="whats_new__voxtral_title">Voxtral 3.1 von Mistral</string>
-    <string name="whats_new__voxtral_text">Das Diktat mit Mistral nutzt jetzt Voxtral Mini 3.1 oder, wenn du es auswählst, Small 3.1. „Datei transkribieren“ nutzt immer Small 3.1 mit Sprechern und Zeitstempeln. Neu ist die Region: Mistral läuft jetzt standardmäßig in der EU und kostet dort 10 % mehr. In den Einstellungen des Anbieters kannst du auf Weltweit umstellen; „Verbindung testen“ zeigt, was deine Region bietet.</string>
+    <string name="whats_new__voxtral_text">Das Diktat mit Mistral nutzt jetzt Voxtral Mini 3.1 oder, wenn du es auswählst, Small 3.1. „Datei transkribieren“ nutzt immer Small 3.1 mit Sprechern und Zeitstempeln. Neu ist die Region: Mistral läuft jetzt standardmäßig in der EU und kostet dort 10 % mehr. In den Einstellungen des Anbieters kannst du auf Weltweit umstellen; „Verbindung testen“ zeigt, was deine Region bietet. Das Live-Diktat nutzt Voxtral Realtime 3.1 mit deiner Sprache und deinen Wörtern; bricht die Verbindung ab, transkribiert diktat die Aufnahme als Datei.</string>
     <string name="whats_new__sealed_keys_title">API-Keys verschlüsselt</string>
     <string name="whats_new__sealed_keys_text">Deine API-Keys liegen jetzt verschlüsselt auf dem Handy. Beim Umzug auf ein neues Handy nimmst du sie mit der Sicherung der App oder dem Unisono-Konto mit; die Android-Sicherung enthält sie nicht mehr lesbar.</string>
 </resources>

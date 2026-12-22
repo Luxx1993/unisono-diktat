@@ -15,6 +15,9 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import kotlin.io.path.createTempFile
@@ -94,15 +97,25 @@ class MistralRegionTest : FunSpec({
     }
 
     test("the connection test answers for dictation, files and live separately") {
-        MockWebServer().use { server ->
-            server.enqueue(
-                MockResponse().setBody(
-                    """{"data":[{"id":"voxtral-mini-transcribe-3-1"},{"id":"x-2612","aliases":["voxtral-small-transcribe-3-1"]}]}""",
-                ),
-            )
+        val models = """{"data":[{"id":"voxtral-mini-transcribe-3-1"},{"id":"x-2612","aliases":["voxtral-small-transcribe-3-1"]}]}"""
+        fun live(message: String) = MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) { webSocket.send(message) }
+        })
+        listOf(
+            live("""{"type":"session.created","session":{}}""") to true,
+            live("""{"type":"error","error":{"message":"Invalid model"}}""") to false,
+            MockResponse().setResponseCode(403) to false,
+        ).forEach { (answer, served) ->
+            val server = MockWebServer()
+            server.enqueue(MockResponse().setBody(models))
+            server.enqueue(answer)
+            server.start()
             val check = client(server, "api.eu.mistral.ai").checkCredentials()
             server.takeRequest().path shouldBe "/api.eu.mistral.ai/v1/models"
-            check.regionModels shouldBe RegionModels(dictation = true, file = true, realtime = false)
+            server.takeRequest().path shouldBe
+                "/api.eu.mistral.ai/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-1"
+            check.regionModels shouldBe RegionModels(dictation = true, file = true, realtime = served)
+            runCatching { server.shutdown() }
         }
     }
 

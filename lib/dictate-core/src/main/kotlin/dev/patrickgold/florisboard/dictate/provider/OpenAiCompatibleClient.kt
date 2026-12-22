@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -38,6 +39,8 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -1621,9 +1624,46 @@ class OpenAiCompatibleClient(
             regionModels = RegionModels(
                 dictation = ProviderRegistry.MISTRAL.defaultTranscriptionModel in names,
                 file = MISTRAL_FILE_MODEL in names,
-                realtime = MISTRAL_REALTIME_MODEL in names,
+                // The list decides only when the socket gave no answer.
+                realtime = mistralLiveAnswers() ?: (MISTRAL_REALTIME_MODEL in names),
             ),
         )
+    }
+
+    /**
+     * Whether the region opens a live session for the current model: true once it says `session.created`, false
+     * when it refuses, null without an answer (no network, no reply in time). No audio is sent, so nothing is billed.
+     */
+    private suspend fun mistralLiveAnswers(): Boolean? = withTimeoutOrNull(LIVE_CHECK_TIMEOUT_MS) {
+        suspendCancellableCoroutine { cont ->
+            val request = Request.Builder()
+                .url(config.normalizedBaseUrl + "audio/transcriptions/realtime?model=$MISTRAL_REALTIME_MODEL")
+                .header("Authorization", "Bearer ${config.apiKey}")
+                .build()
+            val socket = client.newWebSocket(
+                request,
+                object : WebSocketListener() {
+                    private fun answer(webSocket: WebSocket, served: Boolean?) {
+                        webSocket.cancel()
+                        synchronized(this) { if (cont.isActive) cont.resume(served) }
+                    }
+
+                    override fun onMessage(webSocket: WebSocket, text: String) {
+                        val type = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull()?.get("type")
+                        when ((type as? JsonPrimitive)?.contentOrNull) {
+                            "session.created" -> answer(webSocket, true)
+                            "error" -> answer(webSocket, false)
+                        }
+                    }
+
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = answer(webSocket, false)
+
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) =
+                        answer(webSocket, if (response != null && response.code in 400..499) false else null)
+                },
+            )
+            cont.invokeOnCancellation { socket.cancel() }
+        }
     }
 
     /** [error] as [DictateApiException.Kind.MODEL_NOT_IN_REGION] when Mistral's EU endpoint refused the model itself. */
@@ -2638,6 +2678,8 @@ class OpenAiCompatibleClient(
 
         /** Statuses a provider answers a request body it will not take with; see [transcribe]. */
         private val KEYTERM_REFUSED_STATUSES = setOf(400, 422)
+
+        private const val LIVE_CHECK_TIMEOUT_MS = 8_000L
 
         /** Statuses a region answers a model with that it does not serve; see [regionAware]. */
         private val MODEL_REFUSED_STATUSES = setOf(400, 403, 404, 422)

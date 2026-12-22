@@ -470,9 +470,9 @@ object ProviderRegistry {
         // takes it; the -3-0 of Mistral's model table is a catalog name the API refuses ("Invalid model").
         supportsRealtime = true,
         realtimeApi = RealtimeApi.MISTRAL_VOXTRAL,
-        // 2602 is deprecated since 2026-10-31 (off 2027-04-30); Voxtral 3 realtime is the default.
-        defaultRealtimeModel = "voxtral-mini-transcribe-realtime-3",
-        curatedRealtimeModels = listOf("voxtral-mini-transcribe-realtime-3"),
+        // Realtime 3.1 (public preview) is the default, 3 stays selectable. 2602 is switched off on 2027-04-30.
+        defaultRealtimeModel = MISTRAL_REALTIME_MODEL,
+        curatedRealtimeModels = listOf(MISTRAL_REALTIME_MODEL, "voxtral-mini-transcribe-realtime-3"),
         // One choice for everything the account sends: dictation, files, cleanup and live. The EU endpoint costs 10 %
         // more and serves only the models hosted there; a missing one is an error of its own
         // ([DictateApiException.Kind.MODEL_NOT_IN_REGION]). Live names its socket itself, so that it can never
