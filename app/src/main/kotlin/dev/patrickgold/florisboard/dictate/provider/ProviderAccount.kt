@@ -340,7 +340,8 @@ data class ProviderAccounts(
         fun deserializeOrNull(value: String): ProviderAccounts? = try {
             json.decodeFromString<ProviderAccounts>(value)
         } catch (e: Exception) {
-            flogError { "Failed to deserialize ProviderAccounts: $e" }
+            // The class only: the parser quotes the input in its message, and the input holds the keys.
+            flogError { "Failed to deserialize ProviderAccounts: ${e.javaClass.simpleName}" }
             null
         }
     }

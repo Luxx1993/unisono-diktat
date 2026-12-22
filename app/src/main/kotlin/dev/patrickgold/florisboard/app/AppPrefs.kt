@@ -32,6 +32,7 @@ import dev.patrickgold.florisboard.dictate.overlay.BubbleAnchors
 import dev.patrickgold.florisboard.dictate.overlay.BubbleApps
 import dev.patrickgold.florisboard.dictate.provider.DictateProxyType
 import dev.patrickgold.florisboard.dictate.provider.ProviderAccounts
+import dev.patrickgold.florisboard.dictate.provider.SealedAccountsSerializer
 import dev.patrickgold.florisboard.lib.util.VersionName
 import dev.patrickgold.jetpref.datastore.annotations.Preferences
 import dev.patrickgold.jetpref.datastore.jetprefDataStoreOf
@@ -74,7 +75,8 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         val providerAccounts = custom(
             key = "dictate__provider_accounts",
             default = ProviderAccounts.Empty,
-            serializer = ProviderAccounts.Serializer,
+            // The keys are encrypted in the file, see SealedAccountsSerializer.
+            serializer = SealedAccountsSerializer.Default,
         )
         // Guard so the one-time import of the legacy flat prefs (apiKey/transcriptionModel/… below)
         // into the keyring runs exactly once. See DictateProviderMigrator.

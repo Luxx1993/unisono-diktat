@@ -279,4 +279,13 @@ class BackupRedactionTest {
                 "either add them to BackupRedaction.DROPPED_KEYS or to this test's allow-list with a reason",
         )
     }
+
+    @Test
+    fun `an archive with credentials carries readable keys instead of the encrypted ones`() {
+        val sealed = keyringLine(accountsOf(openai.copy(apiKey = "enc:v1:iv:text"))) + "\nb;other;true\n"
+        val document = BackupRedaction.withReadableKeys(sealed, accountsOf(openai))
+        assertEquals("sk-the-secret-one", keyringOf(document).getOrEmpty("openai").apiKey)
+        assertFalse(document.contains("enc:v1:"))
+        assertTrue(document.endsWith("\nb;other;true\n"))
+    }
 }

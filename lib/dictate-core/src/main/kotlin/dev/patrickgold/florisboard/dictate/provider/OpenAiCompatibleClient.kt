@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -38,6 +39,8 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -367,7 +370,11 @@ class OpenAiCompatibleClient(
             // itself (a term it will not take, a model without the field) is asked once more without it.
             val sentNatively = request.keyterms.isNotEmpty() &&
                 keytermSupport(config.transcriptionApi, config.normalizedBaseUrl, request.model) == KeytermSupport.NATIVE
-            if (!sentNatively || e.httpStatus !in KEYTERM_REFUSED_STATUSES) throw e
+            if (!sentNatively || e.httpStatus !in KEYTERM_REFUSED_STATUSES ||
+                e.kind == DictateApiException.Kind.MODEL_NOT_IN_REGION
+            ) {
+                throw e
+            }
             transcribeByApi(request.copy(keyterms = emptyList()), onRetry)
         }
     }
@@ -1593,8 +1600,83 @@ class OpenAiCompatibleClient(
                 executeForBody(request, maxRetries = 1)
                 return ConnectionCheck(scope)
             }
-            else -> return ConnectionCheck(scope, liveModelCount = listModels().size)
+            else -> {
+                if (isMistralHost(config.normalizedBaseUrl)) return checkMistralRegion(scope)
+                return ConnectionCheck(scope, liveModelCount = listModels().size)
+            }
         }
+    }
+
+    /**
+     * Mistral's regions serve different models, so the check reads the list of the one that is set and answers for
+     * dictation, files and live separately. An alias counts: the list may name a model by its dated id.
+     */
+    private suspend fun checkMistralRegion(scope: ConnectionCheckScope): ConnectionCheck {
+        val request = Request.Builder().url(config.normalizedBaseUrl + "models").headers(authHeaders()).get().build()
+        val entries = (decode(JsonObject.serializer(), executeForBody(request, maxRetries = 1))["data"] as? JsonArray)
+            .orEmpty().filterIsInstance<JsonObject>()
+        val names = entries.flatMap { entry ->
+            listOf(entry["id"]) + (entry["aliases"] as? JsonArray).orEmpty()
+        }.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet()
+        return ConnectionCheck(
+            scope,
+            liveModelCount = entries.size,
+            regionModels = RegionModels(
+                dictation = ProviderRegistry.MISTRAL.defaultTranscriptionModel in names,
+                file = MISTRAL_FILE_MODEL in names,
+                // The list decides only when the socket gave no answer.
+                realtime = mistralLiveAnswers() ?: (MISTRAL_REALTIME_MODEL in names),
+            ),
+        )
+    }
+
+    /**
+     * Whether the region opens a live session for the current model: true once it says `session.created`, false
+     * when it refuses, null without an answer (no network, no reply in time). No audio is sent, so nothing is billed.
+     */
+    private suspend fun mistralLiveAnswers(): Boolean? = withTimeoutOrNull(LIVE_CHECK_TIMEOUT_MS) {
+        suspendCancellableCoroutine { cont ->
+            val request = Request.Builder()
+                .url(config.normalizedBaseUrl + "audio/transcriptions/realtime?model=$MISTRAL_REALTIME_MODEL")
+                .header("Authorization", "Bearer ${config.apiKey}")
+                .build()
+            val socket = client.newWebSocket(
+                request,
+                object : WebSocketListener() {
+                    private fun answer(webSocket: WebSocket, served: Boolean?) {
+                        webSocket.cancel()
+                        synchronized(this) { if (cont.isActive) cont.resume(served) }
+                    }
+
+                    override fun onMessage(webSocket: WebSocket, text: String) {
+                        val type = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull()?.get("type")
+                        when ((type as? JsonPrimitive)?.contentOrNull) {
+                            "session.created" -> answer(webSocket, true)
+                            "error" -> answer(webSocket, false)
+                        }
+                    }
+
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = answer(webSocket, false)
+
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) =
+                        answer(webSocket, if (response != null && response.code in 400..499) false else null)
+                },
+            )
+            cont.invokeOnCancellation { socket.cancel() }
+        }
+    }
+
+    /** [error] as [DictateApiException.Kind.MODEL_NOT_IN_REGION] when Mistral's EU endpoint refused the model itself. */
+    private fun regionAware(error: DictateApiException): DictateApiException {
+        if (!isMistralEu(config.normalizedBaseUrl) || error.httpStatus !in MODEL_REFUSED_STATUSES) return error
+        val said = "${error.code} ${error.message}".lowercase()
+        val aboutModel = said.contains("invalid model") || said.contains("invalid_model") ||
+            (said.contains("model") && (said.contains("not found") || said.contains("does not exist") ||
+                said.contains("not available") || said.contains("not supported") || said.contains("unknown")))
+        if (!aboutModel) return error
+        return DictateApiException(
+            DictateApiException.Kind.MODEL_NOT_IN_REGION, error.message, error, error.httpStatus, error.code,
+        )
     }
 
     /**
@@ -1728,11 +1810,13 @@ class OpenAiCompatibleClient(
                         val body = resp.body.string()
                         if (!resp.isSuccessful) {
                             val error = parseError(body)
-                            throw DictateApiException.fromHttp(
-                                status = resp.code,
-                                message = error?.message ?: body.take(500),
-                                code = error?.code,
-                                type = error?.type,
+                            throw regionAware(
+                                DictateApiException.fromHttp(
+                                    status = resp.code,
+                                    message = error?.message ?: body.take(500),
+                                    code = error?.code,
+                                    type = error?.type,
+                                ),
                             )
                         }
                         body
@@ -2594,6 +2678,11 @@ class OpenAiCompatibleClient(
 
         /** Statuses a provider answers a request body it will not take with; see [transcribe]. */
         private val KEYTERM_REFUSED_STATUSES = setOf(400, 422)
+
+        private const val LIVE_CHECK_TIMEOUT_MS = 8_000L
+
+        /** Statuses a region answers a model with that it does not serve; see [regionAware]. */
+        private val MODEL_REFUSED_STATUSES = setOf(400, 403, 404, 422)
 
         /** A query value, with spaces as `%20` rather than the form encoding's `+`. */
         private fun urlEncode(value: String): String =

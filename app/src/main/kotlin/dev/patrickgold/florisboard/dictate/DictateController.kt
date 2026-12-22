@@ -712,6 +712,10 @@ object DictateController {
     private const val REALTIME_TAIL_IDLE_MS = 1_200L
     private const val REALTIME_TAIL_MAX_MS = 8_000L
 
+    // The silence granted to a provider that names the end itself ([RealtimeSession.confirmsEnd]): running it
+    // out means the connection is gone, and the recording is transcribed as a file.
+    private const val REALTIME_CONFIRM_IDLE_MS = 3_000L
+
     // How long a lost microphone (#411) is left to settle before the route is decided again. A single
     // disconnect arrives as a burst of removals and the audio service needs a moment to agree on what is
     // left, so re-routing on the first event would only mean re-routing again on the third.
@@ -1018,6 +1022,7 @@ object DictateController {
         DictateApiException.Kind.CONTENT_SIZE_LIMIT -> R.string.dictate__error_content_size_limit
         DictateApiException.Kind.TEXT_SIZE_LIMIT -> R.string.dictate__error_text_size_limit
         DictateApiException.Kind.FORMAT_NOT_SUPPORTED -> R.string.dictate__error_format_not_supported
+        DictateApiException.Kind.MODEL_NOT_IN_REGION -> R.string.dictate__error_model_not_in_region
         DictateApiException.Kind.TIMEOUT -> R.string.dictate__error_timeout
         DictateApiException.Kind.NETWORK -> R.string.dictate__error_network
         DictateApiException.Kind.SERVER_ERROR -> R.string.dictate__error_server
@@ -1105,7 +1110,8 @@ object DictateController {
     ): UiState.Error {
         val action = when {
             canResend && e.kind in EXPORTABLE_ERROR_KINDS -> ErrorAction.SAVE_AUDIO
-            canResend && e.kind.isRetryable -> ErrorAction.RESEND
+            // The recording is still good once another region or model is set.
+            canResend && (e.kind.isRetryable || e.kind == DictateApiException.Kind.MODEL_NOT_IN_REGION) -> ErrorAction.RESEND
             e.kind == DictateApiException.Kind.INVALID_API_KEY -> ErrorAction.OPEN_SETTINGS
             else -> ErrorAction.NONE
         }
@@ -1115,6 +1121,8 @@ object DictateController {
         // failure ("timeout") is next to useless on its own.
         val hint = suggestOnDevice
         val detail = listOfNotNull(
+            context.getString(R.string.dictate__providers_check_err_region)
+                .takeIf { e.kind == DictateApiException.Kind.MODEL_NOT_IN_REGION },
             e.message?.takeIf { it.isNotBlank() },
             defaultModelNote(context, stage, e.message),
         ).joinToString("\n\n").takeIf { it.isNotBlank() }
@@ -2693,7 +2701,10 @@ object DictateController {
                     showLive(realtimeFinal.toString())
                 }
             }
-            override fun onError(t: Throwable) { realtimeFailed = true }
+            override fun onError(t: Throwable) {
+                realtimeFailed = true
+                DiagLog.i("Dictate", "realtime failed: ${t.message?.take(200)}")
+            }
             override fun onClosed() { closed.complete(Unit) }
         }
         val session = runCatching {
@@ -2743,11 +2754,12 @@ object DictateController {
      * provider with nothing left to say goes quiet and we commit, one that is still working keeps sending
      * and we keep listening.
      *
-     * Returns false in the one case where the stream was cut rather than finished: still producing text
-     * when the hard cap ran out. The transcript is then known to be missing its end, and the caller has a
+     * Returns false where the stream was cut rather than finished: still producing text when the hard cap ran
+     * out, or silent without the end a provider with [confirmsEnd] would have named. The transcript is then known to be missing its end, and the caller has a
      * complete recording to transcribe instead.
      */
-    private suspend fun awaitRealtimeTail(closed: CompletableDeferred<Unit>?): Boolean {
+    private suspend fun awaitRealtimeTail(closed: CompletableDeferred<Unit>?, confirmsEnd: Boolean): Boolean {
+        val idleMs = if (confirmsEnd) REALTIME_CONFIRM_IDLE_MS else REALTIME_TAIL_IDLE_MS
         val startedAt = SystemClock.elapsedRealtime()
         // Whatever the provider said while the microphone was open says nothing about how long its closing
         // words will take, so the idle window starts fresh at the stop.
@@ -2755,7 +2767,7 @@ object DictateController {
         var endedBy = "cap"
         while (true) {
             val now = SystemClock.elapsedRealtime()
-            val idleUntil = realtimeLastTextAt + REALTIME_TAIL_IDLE_MS
+            val idleUntil = realtimeLastTextAt + idleMs
             val until = minOf(idleUntil, startedAt + REALTIME_TAIL_MAX_MS)
             if (until <= now) {
                 if (idleUntil <= now) endedBy = "silence"
@@ -2770,7 +2782,7 @@ object DictateController {
             LATENCY_LOG_TAG,
             "phase=realtimeTail endedBy=$endedBy phaseMs=${SystemClock.elapsedRealtime() - startedAt}",
         )
-        return endedBy != "cap"
+        return endedBy == "provider" || (endedBy == "silence" && !confirmsEnd)
     }
 
     /**
@@ -2811,7 +2823,7 @@ object DictateController {
                 // last word or two of a dictation only reach us in the closing segment, so a fixed budget
                 // committed a sentence one word short whenever the stream was running behind (#372). So
                 // the clock is restarted by every piece of text and only silence ends it early.
-                val tailComplete = awaitRealtimeTail(closed)
+                val tailComplete = awaitRealtimeTail(closed, session?.confirmsEnd == true)
                 runCatching { session?.cancel() }
                 // From here the transcript is read, and nothing that arrives later may touch the field.
                 // `close(1000)` keeps frames coming until the server's own close, and a final that lands
@@ -2835,7 +2847,7 @@ object DictateController {
                         LATENCY_LOG_TAG,
                         "phase=realtimeFallback reason=" + when {
                             realtimeFailed -> "streamFailed"
-                            !tailComplete -> "tailCap"
+                            !tailComplete -> "tailIncomplete"
                             else -> "emptyTranscript"
                         },
                     )

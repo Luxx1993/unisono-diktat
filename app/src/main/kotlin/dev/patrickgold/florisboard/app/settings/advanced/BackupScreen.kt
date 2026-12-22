@@ -49,6 +49,7 @@ import dev.patrickgold.florisboard.app.FlorisPreferenceModel
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.LocalNavController
 import dev.patrickgold.florisboard.cacheManager
+import dev.patrickgold.florisboard.dictate.provider.ProviderAccounts
 import dev.patrickgold.florisboard.dictate.data.history.DictateHistoryStore
 import dev.patrickgold.florisboard.dictate.data.prompts.PromptsDatabaseHelper
 import dev.patrickgold.florisboard.lib.cache.CacheManager
@@ -129,6 +130,15 @@ private class RedactingWriter(private val delegate: DataStoreWriter) : DataStore
     override suspend fun write(content: String) = delegate.write(BackupRedaction.redact(content))
 }
 
+/** The preference export with the API keys readable, for the archive the user asked to carry them. */
+private class ReadableKeysWriter(
+    private val delegate: DataStoreWriter,
+    private val accounts: ProviderAccounts,
+) : DataStoreWriter {
+    override suspend fun write(content: String) =
+        delegate.write(BackupRedaction.withReadableKeys(content, accounts))
+}
+
 @Composable
 fun BackupScreen() = UnisonoPage(title = stringRes(R.string.backup_and_restore__back_up__title)) {
 
@@ -174,9 +184,10 @@ fun BackupScreen() = UnisonoPage(title = stringRes(R.string.backup_and_restore__
                 .let { FileBasedStorage(it.path) }
             // Without the credentials, the export goes through the redacting writer instead, so the keys
             // never reach the disk at all — not even for the moment a rewrite-afterwards would need. With
-            // them, the writer is the plain one and the file stays byte-for-byte what it has always been.
+            // them, the keys go in readable: the encrypted form opens on this phone only.
             val writer = if (backupFilesSelector.providerCredentials) {
-                fileBasedStorage
+                val prefs by FlorisPreferenceStore
+                ReadableKeysWriter(fileBasedStorage, prefs.dictate.providerAccounts.get())
             } else {
                 RedactingWriter(fileBasedStorage)
             }

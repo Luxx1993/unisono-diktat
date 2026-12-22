@@ -65,7 +65,7 @@ Die Einstellungsseite zeigt nur eingerichtete Anbieter, weitere hinter „Anbiet
 | OpenAI | ja | ja | ja |
 | Groq | ja | ja | – |
 | Google Gemini | ja | ja | ja |
-| Mistral AI (Voxtral) | ja | ja | ja |
+| Mistral AI (Diktat Voxtral Mini 3.1 oder Small 3.1, Datei immer Small 3.1 mit Sprechern, Live Realtime 3.1; Region EU als Standard oder Weltweit) | ja | ja | ja |
 | Deepgram (Nova-3) | ja | – | ja |
 | AssemblyAI (STT-3.7, asynchron; Aufräumen über das LLM Gateway, Standard `gemini-3.5-flash-lite`, Ausweich `claude-haiku-5-5`; Aufräumen nur mit bezahltem AssemblyAI-Konto) | ja | ja | ja |
 | AssemblyAI, Modell `universal-3-5-pro-sync` (eine Anfrage, 256 MB / 20 Min.) | ja | – | – |
@@ -138,6 +138,9 @@ Ein Prompt hat:
 - **Tab „Stile“** (`app/main/StylesTab.kt`): zeigt alle Prompts außer Textbausteinen. Aktiv ist der Prompt mit „Automatisch anwenden“, sonst der zuletzt gewählte (`prefs.dictate.activeStyleId`). Der Schalter setzt „Automatisch anwenden“ nur auf diesen einen Stil; Tippen auf eine andere Karte macht sie aktiv, langes Drücken (oder Tippen auf den aktiven Stil) öffnet den Editor im Tab: Name und Anweisung ändern, speichern, löschen. „Neuer Stil“ legt einen eigenen Stil an. Reihenfolge, Denkaufwand, Import/Export und Bibliothek bleiben unter „Stile verwalten“.
 
 - **Unisono-Konto** (Dezember 2026, `dictate/account/`, Einstellungen › Unisono-Konto): Anmeldung am Supabase-Projekt von Unisono Desktop (Google über den Browser mit PKCE und Rückweg `app.diktat://login`, oder E-Mail und Passwort; nur der Publishable Key in der App). Abgeglichen werden **nur die API-Keys**, über die verschlüsselte Tabelle `key_vault` von Unisono Desktop: dasselbe Verfahren (PBKDF2-SHA-256, AES-GCM-256, Zusatzdaten Konto und Anbieter, Prüfwert), dieselben Regeln (Änderung auf einer Seite wandert, beide geändert: dieses Gerät gewinnt, erstes Entsperren: das Konto gewinnt, Löschungen als Grabstein). `KeyVaultCryptoTest` öffnet einen Tresor, den Unisono Desktops eigener Code angelegt hat. Anbieter-Ids sind gleich bis auf AssemblyAI (`assemblyai` hier, `assembly` im Tresor); nur diktat bekannte Anbieter (Soniox, Deepgram) liegen zusätzlich im Tresor und werden vom Desktop nicht angefasst. Nicht abgeglichen: eigene Server, Ollama, Azure, das Offline-Modell. diktat kann den Tresor selbst anlegen (Sync-Passwort festlegen) oder mit dem Sync-Passwort entsperren; Passwort ändern und Key-Sync beenden bleiben am Desktop. Abgleich beim Öffnen der App und per „Abgleichen“. Sitzung und abgeleiteter Schlüssel liegen mit einem Android-Keystore-Schlüssel verschlüsselt in eigenen SharedPreferences (`diktat_account`), die weder die Android-Sicherung noch die Sicherung der App enthält. Damit Google zurück in die App führt, muss `app.diktat://login` in Supabase unter Authentication › URL Configuration › Redirect URLs stehen.
+- **Kurze Modell-Listen bei Mistral** (Dezember 2026): Die Auswahl zeigt nur die wichtigsten Modelle mit lesbarem Namen (`shortModelList`, `modelNames` in `ProviderRegistry`) und das gerade gewählte; alle anderen erscheinen über das Suchfeld.
+- **Mistral-Region** (Dezember 2026): ein Konto, eine Region für Diktat, Datei, Aufräumen und Live, Standard EU (`api.eu.mistral.ai`, 10 % Aufpreis). Fehlt ein Modell in der EU, kommt eine eigene Meldung (`MODEL_NOT_IN_REGION`), nie ein Wechsel auf Weltweit. „Verbindung testen“ liest `GET /v1/models` der Region, öffnet für Live kurz eine Sitzung ohne Audio und nennt Diktat, Datei und Live getrennt. Live: Sprache und Begriffe gehen in `session.update` mit, beim Stoppen `input_audio.flush_now`, fertig ist der Text erst mit `transcription.flush_done`; bricht die Verbindung vorher ab, wird die Aufnahme als Datei transkribiert.
+- **API-Keys verschlüsselt** (Dezember 2026, `dictate/provider/KeySealer.kt`): In der Einstellungsdatei liegen die Keys mit einem Schlüssel des Android-Keystores verschlüsselt (`diktat_api_keys`). Alte Dateien werden beim Start umgeschrieben. Auf einem anderen Handy lassen sie sich nicht öffnen; dafür gibt es die Sicherung der App mit Zugangsdaten (dort lesbar) und das Unisono-Konto. Verweigert der Keystore das Verschlüsseln, bleibt der Key lesbar, und der nächste Start versucht es erneut.
 
 ## 9. Wörterbuch
 
@@ -156,7 +159,7 @@ Deepgram `keyterm` (Nova-3, Flux) bzw. `keywords` (ältere Modelle, nur Einzelw�
 `custom_vocabulary`, Soniox `context.terms`, Azure `phraseList`, xAI `keyterm`, Google `customVocabulary`. OpenAI, OpenRouter und
 eigene Server bekommen sie wie bisher im Prompt; das Offline-Modell gar nicht. Lehnt ein Anbieter die Anfrage mit 400/422 ab, wird
 einmal ohne Begriffe wiederholt. In „Datei transkribieren“ kommt je Aufnahme eine eigene Liste dazu (siehe Abschnitt 1).
-Live-Diktat: nur AssemblyAI nimmt die Begriffe an (`keyterms_prompt`, ein JSON-Array, höchstens 100 Begriffe zu je höchstens 50 Zeichen,
+Live-Diktat: Mistral (`context_bias`) und AssemblyAI nehmen die Begriffe an (AssemblyAI: `keyterms_prompt`, ein JSON-Array, höchstens 100 Begriffe zu je höchstens 50 Zeichen,
 auf Streaming ohne Aufpreis); die anderen Echtzeit-Anbieter bekommen sie noch nicht. Bei AssemblyAI kosten Begriffe in Dateien und
 Nicht-Live-Diktaten 0,05 $/Stunde extra (Preisseite vom 10.11.2026). Dateien gehen bei AssemblyAI immer über die async-API, auch wenn
 fürs Diktat das Sync-Modell gewählt ist (Sync: höchstens 20 Minuten, keine Sprecher).

@@ -98,6 +98,7 @@ import dev.patrickgold.florisboard.dictate.provider.ProviderAccounts
 import dev.patrickgold.florisboard.dictate.provider.ProviderListing
 import dev.patrickgold.florisboard.dictate.provider.ProviderPreset
 import dev.patrickgold.florisboard.dictate.provider.ProviderRegion
+import dev.patrickgold.florisboard.dictate.provider.RegionModels
 import dev.patrickgold.florisboard.dictate.provider.ProviderRegistry
 import dev.patrickgold.florisboard.dictate.provider.TranscriptionApi
 import dev.patrickgold.florisboard.dictate.provider.chatModelFor
@@ -524,7 +525,7 @@ private fun providerSummary(
         }
         if (preset.capabilities.chat) add(chatModelFor(stored, preset, fallback = ""))
     }.filter { it.isNotBlank() }.distinct()
-    return models.joinToString(" · ").ifBlank { providerCapabilities(preset) }
+    return models.joinToString(" · ") { preset.modelLabel(it) }.ifBlank { providerCapabilities(preset) }
 }
 
 /**
@@ -842,7 +843,7 @@ internal fun ProviderEditorDialog(
                         } else {
                             R.string.dictate__providers_field_transcription_model
                         },
-                    ),
+                    ) + preset.nameSuffix(transcriptionModel, preset?.defaultTranscriptionModel),
                     value = transcriptionModel,
                     onValueChange = { transcriptionModel = it },
                     placeholder = preset?.defaultTranscriptionModel
@@ -856,7 +857,8 @@ internal fun ProviderEditorDialog(
                 // stored realtimeModel had no way of ever being set.
                 if (preset?.supportsRealtime == true && preset.curatedRealtimeModels.isNotEmpty()) {
                     EditorField(
-                        label = stringRes(R.string.dictate__providers_field_realtime_model),
+                        label = stringRes(R.string.dictate__providers_field_realtime_model) +
+                            preset.nameSuffix(realtimeModel, preset.defaultRealtimeModel),
                         value = realtimeModel,
                         onValueChange = { realtimeModel = it },
                         placeholder = preset.defaultRealtimeModel
@@ -889,7 +891,8 @@ internal fun ProviderEditorDialog(
             // Rewording model is unused while single-call multimodal is on (one model does both, #130).
             if (showChat && !transcriptionViaChat) {
                 EditorField(
-                    label = stringRes(R.string.dictate__providers_field_chat_model),
+                    label = stringRes(R.string.dictate__providers_field_chat_model) +
+                        preset.nameSuffix(chatModel, preset?.defaultChatModel),
                     value = chatModel,
                     onValueChange = { chatModel = it },
                     placeholder = preset?.defaultChatModel
@@ -969,7 +972,7 @@ internal fun ProviderEditorDialog(
 
     if (showRealtimePicker && preset != null) {
         RealtimeModelPickerDialog(
-            providerId = preset.id,
+            preset = effectivePreset,
             models = preset.curatedRealtimeModels,
             default = preset.defaultRealtimeModel,
             current = realtimeModel,
@@ -989,7 +992,7 @@ internal fun ProviderEditorDialog(
  */
 @Composable
 private fun RealtimeModelPickerDialog(
-    providerId: String,
+    preset: ProviderPreset,
     models: List<String>,
     default: String?,
     current: String,
@@ -1003,9 +1006,9 @@ private fun RealtimeModelPickerDialog(
     ) {
         models.forEach { model ->
             val isDefault = model == default
-            val price = ModelPrices.format(ModelPrices.realtimePrice(providerId, model))
+            val price = ModelPrices.realtimeText(preset.id, model, baseUrl = preset.baseUrl)
             UChoiceOption(
-                title = model,
+                title = preset.modelLabel(model),
                 subtitle = listOfNotNull(if (isDefault) stringRes(R.string.dictate__providers_realtime_model_default) else null, price)
                     .joinToString(" · ").ifEmpty { null },
                 selected = current == model || (current.isBlank() && isDefault),
@@ -1014,6 +1017,10 @@ private fun RealtimeModelPickerDialog(
         }
     }
 }
+
+/** " · Voxtral Mini 3.1" behind a field's label: the readable name of the id in it, or nothing without one. */
+private fun ProviderPreset?.nameSuffix(value: String, default: String?): String =
+    this?.modelNames?.get(value.trim().ifEmpty { default.orEmpty() }.lowercase())?.let { " · $it" }.orEmpty()
 
 /** A finished check, in the two lines the section shows: a verdict and the evidence or the way out. */
 private data class CheckOutcome(val ok: Boolean, val headline: String, val detail: String?)
@@ -1196,7 +1203,8 @@ private fun checkOutcome(context: Context, check: ConnectionCheck): CheckOutcome
         headline = check.liveModelCount
             ?.let { context.stringRes(R.string.dictate__providers_check_credentials_ok, "count" to it.toString()) }
             ?: context.stringRes(R.string.dictate__providers_check_credentials_ok_nocount),
-        detail = context.stringRes(R.string.dictate__providers_check_credentials_untested),
+        detail = check.regionModels?.let { regionDetail(context, it) }
+            ?: context.stringRes(R.string.dictate__providers_check_credentials_untested),
     )
     ConnectionCheckScope.REWORDING -> CheckOutcome(
         ok = true,
@@ -1215,6 +1223,21 @@ private fun checkOutcome(context: Context, check: ConnectionCheck): CheckOutcome
     )
 }
 
+/** What the region's model list says about dictation, files and live, and the way out when one is missing. */
+private fun regionDetail(context: Context, models: RegionModels): String {
+    fun word(served: Boolean) =
+        context.stringRes(if (served) R.string.dictate__providers_check_region_yes else R.string.dictate__providers_check_region_no)
+    return listOfNotNull(
+        context.stringRes(
+            R.string.dictate__providers_check_region_models,
+            "dictation" to word(models.dictation), "file" to word(models.file), "live" to word(models.realtime),
+        ),
+        context.stringRes(R.string.dictate__providers_check_err_region)
+            .takeIf { !models.dictation || !models.file },
+        context.stringRes(R.string.dictate__providers_check_credentials_untested),
+    ).joinToString("\n")
+}
+
 /**
  * Turns a failed check into a verdict plus the next thing to do.
  *
@@ -1229,6 +1252,7 @@ private fun failureOutcome(context: Context, e: Exception, transcription: Boolea
         when (kind) {
             DictateApiException.Kind.INVALID_API_KEY -> R.string.dictate__providers_check_err_auth
             DictateApiException.Kind.QUOTA_EXCEEDED -> R.string.dictate__providers_check_err_quota
+            DictateApiException.Kind.MODEL_NOT_IN_REGION -> R.string.dictate__providers_check_err_region
             DictateApiException.Kind.NETWORK -> R.string.dictate__providers_check_err_network
             DictateApiException.Kind.TIMEOUT -> R.string.dictate__providers_check_err_timeout
             DictateApiException.Kind.SERVER_ERROR -> R.string.dictate__providers_check_err_server

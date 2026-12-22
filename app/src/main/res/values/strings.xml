@@ -342,6 +342,7 @@
     <string name="dictate__error_content_size_limit" comment="Short error: the audio/request is too large or too long for the provider">Recording too long or too large</string>
     <string name="dictate__error_text_size_limit" comment="Short error: a text was too long to reword — distinct from an over-long audio recording">Text too long to reword</string>
     <string name="dictate__error_format_not_supported" comment="Short error: the provider rejected the audio format">Audio format not supported</string>
+    <string name="dictate__error_model_not_in_region" comment="Short error: the chosen data region does not serve the model">Model not available in this region</string>
     <string name="dictate__error_timeout" comment="Short error: the request timed out">Request timed out</string>
     <string name="dictate__error_timeout_on_device" comment="Short error replacing the timeout headline when the on-device engine, not a provider, ran out of the configured time budget. Nothing was requested from a server here, so avoid the word 'request'. Keep it short – it has one line on the keyboard.">On-device transcription too slow</string>
     <string name="dictate__error_network" comment="Short error: no network connection reached the provider">No internet connection</string>
@@ -433,6 +434,10 @@
     <string name="dictate__providers_check_err_timeout" comment="What to do when the provider did not answer in time">No answer in time. The provider may be busy — try again.</string>
     <string name="dictate__providers_check_err_server" comment="What to do when the provider itself reported an error">The provider reported an error of its own. Nothing to change here; try again later.</string>
     <string name="dictate__providers_check_err_format" comment="What to do when the provider refused the sample audio">The provider refused the sample audio. It may not accept this format.</string>
+    <string name="dictate__providers_check_err_region" comment="What to do when the chosen data region does not serve the model">This model is not available in the chosen region. Pick another model, or switch the region in the provider’s settings. diktat never switches by itself.</string>
+    <string name="dictate__providers_check_region_models" comment="Result of the connection test: whether the region offers each model; the placeholders are yes or no">In this region: dictation (Voxtral Mini 3.1): {dictation}. Files (Voxtral Small 3.1): {file}. Live (Voxtral Realtime 3.1): {live}.</string>
+    <string name="dictate__providers_check_region_yes" comment="Word for a model that the region lists">yes</string>
+    <string name="dictate__providers_check_region_no" comment="Word for a model that the region does not list">no</string>
     <string name="dictate__providers_check_err_unknown" comment="Fallback when a failure fits none of the known categories">The request failed.</string>
     <string name="dictate__providers_azure_link_signup" comment="Link next to the Azure endpoint field: the page where a new Azure account is created">Create an Azure account</string>
     <string name="dictate__providers_azure_link_portal" comment="Link next to the Azure endpoint field: the Azure portal, where the key and endpoint are found">Azure portal</string>
@@ -1084,4 +1089,8 @@
     <string name="whats_new__widgets_text">A widget for your home screen: dictate a note, transcribe a file or open your notes. It changes its layout with its size, from one row to four large keys. Long-press the home screen › Widgets › diktat, in four sizes.</string>
     <string name="whats_new__widget_pin_title">Widget with one tap</string>
     <string name="whats_new__widget_pin_text">Settings › Add widget puts the diktat widget straight on your home screen, without the widget list.</string>
+    <string name="whats_new__voxtral_title">Voxtral 3.1 from Mistral</string>
+    <string name="whats_new__voxtral_text">Dictation with Mistral now uses Voxtral Mini 3.1, or Small 3.1 if you pick it. “Transcribe file” always uses Small 3.1 with speakers and timestamps. New is the region: Mistral now runs in the EU by default, at a 10 % higher price. You can switch to Worldwide in the provider’s settings; “Test connection” shows what your region offers. Live dictation uses Voxtral Realtime 3.1 with your language and your words; if the connection drops, diktat transcribes the recording as a file.</string>
+    <string name="whats_new__sealed_keys_title">API keys encrypted</string>
+    <string name="whats_new__sealed_keys_text">Your API keys are now stored encrypted on the phone. When you move to a new phone, take them along with the app’s own backup or your Unisono account; Android’s backup no longer carries them in readable form.</string>
 </resources>

@@ -39,9 +39,6 @@ object Keyterms {
     /** Deepgram's older `keywords`: "limited to 100 keywords per request", one word each. */
     const val DEEPGRAM_MAX_KEYWORDS = 100
 
-    /** Mistral's `context_bias`: about a hundred phrases; past the context window it is a 400. */
-    const val MISTRAL_MAX_TERMS = 100
-
     /** Gladia states no limit and warns that long lists raise false positives. */
     const val GLADIA_MAX_TERMS = 100
 
@@ -83,7 +80,11 @@ object Keyterms {
     fun forDeepgramKeywords(terms: List<String>): List<String> =
         clean(terms).filter { words(it) == 1 && ':' !in it }.take(DEEPGRAM_MAX_KEYWORDS)
 
-    fun forMistral(terms: List<String>): List<String> = clean(terms).take(MISTRAL_MAX_TERMS)
+    /**
+     * Mistral's `context_bias` has no count of its own (docs read 2026-12-22): it shares the model's context window
+     * with the audio. Past that the request is a 400, and the client asks once more without the list.
+     */
+    fun forMistral(terms: List<String>): List<String> = clean(terms)
 
     fun forGladia(terms: List<String>): List<String> = clean(terms).take(GLADIA_MAX_TERMS)
 

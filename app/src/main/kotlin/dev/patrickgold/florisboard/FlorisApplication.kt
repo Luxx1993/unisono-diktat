@@ -123,6 +123,7 @@ class FlorisApplication : Application() {
             DictateLegacyMigrator.migrateTrustUserCertsToAccountsIfNeeded()
             DictateLegacyMigrator.mergeAssemblySyncIfNeeded()
             DictateLegacyMigrator.replaceRetiredModelsIfNeeded()
+            DictateLegacyMigrator.sealApiKeysIfNeeded()
             // A downloaded update has been installed (or abandoned) by the time the app starts again.
             dev.patrickgold.florisboard.app.update.AppUpdater.cleanUp(this@FlorisApplication)
             DictateLegacyMigrator.seedStylesIfNeeded(this@FlorisApplication)

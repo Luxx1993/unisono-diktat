@@ -12,6 +12,7 @@ package dev.patrickgold.florisboard.dictate.provider
 
 import android.util.Base64
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -40,8 +41,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Opens real-time transcription sessions (issue #128). Implements all eight [RealtimeApi] wire formats:
- * OpenAI and ElevenLabs/Gemini send audio as base64 in JSON; Deepgram/Soniox/AssemblyAI/Mistral/xAI stream
- * raw binary PCM. Mistral is experimental (its raw protocol is SDK-only/unverified). On any error the
+ * OpenAI and ElevenLabs/Gemini send audio as base64 in JSON; Mistral does too; Deepgram/Soniox/AssemblyAI/xAI stream
+ * raw binary PCM. On any error the
  * caller falls back to batch transcription.
  *
  * The WebSocket client is long-lived (no read/call timeout, periodic ping), separate from the batch HTTP
@@ -92,7 +93,7 @@ object RealtimeClient {
         callbacks: RealtimeCallbacks,
         baseUrl: String? = null,
         expectedLanguages: List<String> = emptyList(),
-        /** The Wörterbuch, for the sessions with a field for it (AssemblyAI); the others ignore it. */
+        /** The Wörterbuch, for the sessions with a field for it (AssemblyAI, Mistral); the others ignore it. */
         keyterms: List<String> = emptyList(),
     ): RealtimeSession = when (api) {
         RealtimeApi.OPENAI ->
@@ -108,7 +109,13 @@ object RealtimeClient {
         RealtimeApi.GEMINI ->
             GeminiRealtimeSession(wsClient, apiKey, model, language, callbacks, expectedLanguages)
                 .also { it.connect() }
-        RealtimeApi.MISTRAL_VOXTRAL -> MistralRealtimeSession(wsClient, apiKey, model, language, callbacks).also { it.connect() }
+        RealtimeApi.MISTRAL_VOXTRAL ->
+            // The region's socket; without one the preset's default region, never the global endpoint by accident.
+            MistralRealtimeSession(
+                wsClient, apiKey, model, language, callbacks,
+                endpoint = baseUrl ?: MistralRealtimeSession.URL,
+                keyterms = keyterms,
+            ).also { it.connect() }
         RealtimeApi.XAI -> XaiRealtimeSession(wsClient, apiKey, model, language, callbacks).also { it.connect() }
         RealtimeApi.GLADIA ->
             GladiaRealtimeSession(wsClient, apiKey, model, language, callbacks, expectedLanguages)
@@ -792,29 +799,28 @@ private class GeminiRealtimeSession(
 }
 
 /**
- * Mistral Voxtral realtime over `wss://api.mistral.ai/v1/audio/transcriptions/realtime?model=…`, with the key
- * as `Authorization: Bearer`. The messages are the ones Mistral's own Python SDK (`mistralai.extra.realtime`)
- * sends and reads, so nothing here is guessed:
- *  - server → `session.created`; the client answers with `session.update` carrying the audio format
- *    (`pcm_s16le`, 16 kHz) and only then sends audio, which is why the first frames wait in [RealtimeAudioGate];
+ * Mistral Voxtral realtime over `wss://<region>/v1/audio/transcriptions/realtime?model=…`, with the key as
+ * `Authorization: Bearer`. The messages follow Mistral's realtime guide (read 2026-12-22):
+ *  - server → `session.created`; the client answers with `session.update` and only then sends audio, which is
+ *    why the first frames wait in [RealtimeAudioGate]. It carries the audio format (`pcm_s16le`, 16 kHz, mono),
+ *    the dictation language when one is set, and the Wörterbuch as `context_bias`;
  *  - audio goes up as `{"type":"input_audio.append","audio":"<base64>"}`;
- *  - the server streams `transcription.text.delta` (`text`, appended token by token) and ends with
- *    `transcription.done` (`text` is the whole transcript), or `error`;
- *  - the client ends the dictation with `input_audio.flush` and then `input_audio.end`.
- * The model query parameter is required — without it the handshake is refused, which is what the 403 in
- * issue #128 was. The language is not sent: the realtime model detects it, and that is wanted — English
- * audio came out as correct English text with German set as the dictation language (live test 2026-12-01).
- * `session.language` exists, but pinning it would force every dictation into that one language. Diarization
- * does not work in realtime (Mistral's docs), and none is asked for.
+ *  - `transcription.text.delta` brings text that is final and only ever appended;
+ *  - at the stop the client sends `input_audio.flush_now`; the server sends the words still pending and then
+ *    `transcription.flush_done`, which completes the transcript. `input_audio.end` closes the session.
+ *
+ * A socket that closes before `flush_done` (or `transcription.done`) is an error, not an end: what arrived may
+ * be missing words, and the recording is there to be transcribed as a file.
  */
 internal class MistralRealtimeSession(
     private val client: OkHttpClient,
     private val apiKey: String,
     private val model: String,
-    @Suppress("unused") private val language: String?,
+    private val language: String?,
     private val callbacks: RealtimeCallbacks,
     /** The socket address without its query — Mistral's own, except in tests. */
     private val endpoint: String = URL,
+    private val keyterms: List<String> = emptyList(),
 ) : RealtimeSession {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -822,8 +828,11 @@ internal class MistralRealtimeSession(
     private val audioGate = RealtimeAudioGate()
     private val transcript = StringBuilder()
     @Volatile private var done = false
+    @Volatile private var flushing = false
 
-    private companion object { const val URL = "wss://api.mistral.ai/v1/audio/transcriptions/realtime" }
+    override val confirmsEnd get() = true
+
+    companion object { const val URL = "wss://api.eu.mistral.ai/v1/audio/transcriptions/realtime" }
 
     internal fun url(): String = "$endpoint?model=" + URLEncoder.encode(model, "UTF-8")
 
@@ -840,13 +849,17 @@ internal class MistralRealtimeSession(
                     runCatching { webSocket.send(sessionUpdate()) }
                     audioGate.markReady(
                         send = { pcm16, len -> sendAudioFrame(webSocket, pcm16, len) },
-                        finish = { sendEnd(webSocket) },
+                        finish = { sendFlush(webSocket) },
                     )
                 }
                 "transcription.text.delta" -> {
                     val chunk = obj["text"]?.jsonPrimitive?.content ?: return
                     transcript.append(chunk)
                     callbacks.onPartial(transcript.toString())
+                }
+                "transcription.flush_done" -> if (flushing) {
+                    runCatching { webSocket.send("""{"type":"input_audio.end"}""") }
+                    finalizeAndClose(webSocket)
                 }
                 "transcription.done" -> {
                     obj["text"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let {
@@ -866,11 +879,14 @@ internal class MistralRealtimeSession(
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             android.util.Log.w("DictateRT", "mistral realtime WS failed (http=${response?.code}): ${t.message}")
-            emitError(t)
+            emitError(if (response == null) t else java.io.IOException("Mistral realtime: HTTP ${response.code}", t))
         }
-        // A close from the server without a transcription.done before it still ends the session.
-        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = finalizeAndClose(webSocket)
-        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = finalizeAndClose(webSocket)
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = closedEarly(code, reason)
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = closedEarly(code, reason)
+
+        /** No effect once the transcript is complete, see [emitError]. */
+        private fun closedEarly(code: Int, reason: String) =
+            emitError(java.io.IOException("Mistral realtime: closed early ($code $reason)"))
     }
 
     internal fun sessionUpdate(): String = buildJsonObject {
@@ -880,6 +896,10 @@ internal class MistralRealtimeSession(
                 put("encoding", "pcm_s16le")
                 put("sample_rate", 16_000)
             })
+            language?.takeIf { it.isNotBlank() }?.let { put("language", it.substringBefore('-').lowercase()) }
+            Keyterms.forMistral(keyterms).takeIf { it.isNotEmpty() }?.let { terms ->
+                put("context_bias", JsonArray(terms.map { JsonPrimitive(it) }))
+            }
         })
     }.toString()
 
@@ -891,9 +911,9 @@ internal class MistralRealtimeSession(
         runCatching { socket.send(msg) }
     }
 
-    private fun sendEnd(socket: WebSocket) {
-        runCatching { socket.send("""{"type":"input_audio.flush"}""") }
-        runCatching { socket.send("""{"type":"input_audio.end"}""") }
+    private fun sendFlush(socket: WebSocket) {
+        flushing = true
+        runCatching { socket.send("""{"type":"input_audio.flush_now"}""") }
     }
 
     override fun sendAudio(pcm16: ByteArray, len: Int) {
@@ -901,8 +921,8 @@ internal class MistralRealtimeSession(
     }
 
     override fun finish() {
-        val socket = ws ?: return finalizeAndClose(null)
-        audioGate.finish { sendEnd(socket) }
+        val socket = ws ?: return emitError(java.io.IOException("Mistral realtime: not connected"))
+        audioGate.finish { sendFlush(socket) }
     }
 
     override fun cancel() {
@@ -921,12 +941,12 @@ internal class MistralRealtimeSession(
         callbacks.onClosed()
     }
 
-    private fun finalizeAndClose(webSocket: WebSocket?) {
+    private fun finalizeAndClose(webSocket: WebSocket) {
         if (done) return
         done = true
         audioGate.close()
         if (transcript.isNotEmpty()) callbacks.onFinalSegment(transcript.toString())
-        runCatching { (webSocket ?: ws)?.close(1000, null) }
+        runCatching { webSocket.close(1000, null) }
         callbacks.onClosed()
     }
 }
@@ -1506,4 +1526,10 @@ internal fun assemblyRealtimeUrl(model: String, keyterms: List<String>): String 
 }
 
 internal fun isMistralVoxtral(baseUrl: String, model: String): Boolean =
-    baseUrl.contains("api.mistral.ai", ignoreCase = true) && model.lowercase().startsWith("voxtral")
+    isMistralHost(baseUrl) && model.lowercase().startsWith("voxtral")
+
+/** Mistral's own API, in either region. */
+internal fun isMistralHost(baseUrl: String): Boolean =
+    baseUrl.contains("api.mistral.ai", ignoreCase = true) || isMistralEu(baseUrl)
+
+internal fun isMistralEu(baseUrl: String): Boolean = baseUrl.contains("api.eu.mistral.ai", ignoreCase = true)

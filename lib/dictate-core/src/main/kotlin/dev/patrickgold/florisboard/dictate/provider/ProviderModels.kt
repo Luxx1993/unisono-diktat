@@ -181,9 +181,14 @@ data class TranscriptionResult(
  * (`…-sync`) becomes the same model over the async API: the Sync API takes 20 minutes at most and has
  * no speakers, and a file is where both matter, while the one-request speed it buys matters to a
  * dictation, not to a recording that takes minutes to transcribe anyway.
+ *
+ * Mistral's own endpoint gets Voxtral Small 3.1 for every file, whatever Voxtral model dictation uses.
  */
-fun fileTranscriptionModel(api: TranscriptionApi, model: String): String =
-    if (api == TranscriptionApi.ASSEMBLYAI_ASYNC) model.removeSuffix(ProviderRegistry.ASSEMBLYAI_SYNC_SUFFIX) else model
+fun fileTranscriptionModel(api: TranscriptionApi, model: String, baseUrl: String = ""): String = when {
+    api == TranscriptionApi.ASSEMBLYAI_ASYNC -> model.removeSuffix(ProviderRegistry.ASSEMBLYAI_SYNC_SUFFIX)
+    api == TranscriptionApi.OPENAI_MULTIPART && isMistralVoxtral(baseUrl, model) -> MISTRAL_FILE_MODEL
+    else -> model
+}
 
 fun supportsSpeakerSegments(api: TranscriptionApi, baseUrl: String, model: String): Boolean = when (api) {
     TranscriptionApi.ELEVENLABS_MULTIPART, TranscriptionApi.DEEPGRAM -> true

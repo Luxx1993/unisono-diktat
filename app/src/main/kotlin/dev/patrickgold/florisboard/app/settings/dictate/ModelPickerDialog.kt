@@ -159,13 +159,11 @@ fun ModelPickerDialog(
             (matchesKind(it, liveKind) || (geminiStt && matchesKind(it, ModelKind.TRANSCRIPTION))) &&
                 it.lowercase() !in speechIds
         }
-        (curated + audioForTranscription + live + current)
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .filter { query.isBlank() || it.contains(query.trim(), ignoreCase = true) }
+        pickerCandidates(preset, curated, audioForTranscription + live, current, query)
     }
-    val showFreeText = query.isNotBlank() && candidates.none { it.equals(query.trim(), ignoreCase = true) }
+    val showFreeText = query.isNotBlank() && candidates.none {
+        it.equals(query.trim(), ignoreCase = true) || preset.modelLabel(it).equals(query.trim(), ignoreCase = true)
+    }
 
     val c = LocalUnisono.current
     UDialog(
@@ -215,10 +213,10 @@ fun ModelPickerDialog(
             }
             items(candidates) { model ->
                 ModelRow(
-                    label = model,
+                    label = preset.modelLabel(model),
                     price = when (kind) {
-                        ModelKind.TRANSCRIPTION -> ModelPrices.batchText(preset.id, model)
-                        ModelKind.CHAT -> ModelPrices.chatText(preset.id, model)
+                        ModelKind.TRANSCRIPTION -> ModelPrices.batchText(preset.id, model, baseUrl = preset.baseUrl)
+                        ModelKind.CHAT -> ModelPrices.chatText(preset.id, model, baseUrl = preset.baseUrl)
                     },
                     selected = model.equals(current, ignoreCase = true),
                     onClick = { onPick(model); onDismiss() },
@@ -226,6 +224,26 @@ fun ModelPickerDialog(
             }
         }
     }
+}
+
+/**
+ * The models the picker lists: [curated], the live [catalog] and the [current] choice, narrowed by [query] on id or
+ * name. With [ProviderPreset.shortModelList] the catalog joins in only once something is searched for.
+ */
+internal fun pickerCandidates(
+    preset: ProviderPreset,
+    curated: List<String>,
+    catalog: List<String>,
+    current: String,
+    query: String,
+): List<String> {
+    val search = query.trim()
+    val offered = if (preset.shortModelList && search.isEmpty()) emptyList() else catalog
+    return (curated + offered + current)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+        .filter { it.contains(search, ignoreCase = true) || preset.modelLabel(it).contains(search, ignoreCase = true) }
 }
 
 @Composable

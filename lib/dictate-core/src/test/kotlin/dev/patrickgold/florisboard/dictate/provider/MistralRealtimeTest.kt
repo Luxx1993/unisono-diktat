@@ -26,9 +26,8 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /**
- * Mistral's realtime protocol as its Python SDK speaks it (`mistralai.extra.realtime`): `session.created`,
- * then `session.update`, `input_audio.append`, and `input_audio.flush` + `input_audio.end` at the end;
- * `transcription.text.delta` and `transcription.done` come back.
+ * Mistral's realtime protocol: `session.created`, then `session.update`, `input_audio.append`, and
+ * `input_audio.flush_now` at the stop; the transcript is complete with `transcription.flush_done`.
  */
 class MistralRealtimeTest : FunSpec({
 
@@ -43,7 +42,7 @@ class MistralRealtimeTest : FunSpec({
         override fun onClosed() = closed.countDown()
     }
 
-    test("the handshake carries the model, the format goes first, audio is base64, and the end is flush then end") {
+    test("the handshake carries the model, the format goes first, audio is base64, and flush_done completes the text") {
         val received = LinkedBlockingQueue<String>()
         val serverClosed = CountDownLatch(1)
         val server = MockWebServer()
@@ -59,8 +58,9 @@ class MistralRealtimeTest : FunSpec({
                         webSocket.send("""{"type":"transcription.text.delta","text":"Hallo"}""")
                         webSocket.send("""{"type":"transcription.text.delta","text":" Welt"}""")
                     }
-                    if (text.contains("input_audio.end")) {
-                        webSocket.send("""{"type":"transcription.done","model":"m","text":"Hallo Welt.","usage":{}}""")
+                    if (text.contains("flush_now")) {
+                        webSocket.send("""{"type":"transcription.text.delta","text":"."}""")
+                        webSocket.send("""{"type":"transcription.flush_done"}""")
                     }
                 }
 
@@ -77,32 +77,33 @@ class MistralRealtimeTest : FunSpec({
             val session = MistralRealtimeSession(
                 client = OkHttpClient(),
                 apiKey = "mistral-test",
-                model = "voxtral-mini-transcribe-realtime-3",
+                model = "voxtral-mini-transcribe-realtime-3-1",
                 language = "de",
                 callbacks = out,
                 endpoint = "ws://${server.hostName}:${server.port}/v1/audio/transcriptions/realtime",
+                keyterms = listOf("Estrich", "Müller"),
             )
             session.connect()
             // Spoken before session.created arrived: held until the format has been sent.
             session.sendAudio(byteArrayOf(1, 0, 0, 1), 4)
 
             received.poll(5, TimeUnit.SECONDS) shouldBe
-                """{"type":"session.update","session":{"audio_format":{"encoding":"pcm_s16le","sample_rate":16000}}}"""
+                """{"type":"session.update","session":{"audio_format":{"encoding":"pcm_s16le","sample_rate":16000},"language":"de","context_bias":["Estrich","Müller"]}}"""
             received.poll(5, TimeUnit.SECONDS) shouldBe
                 """{"type":"input_audio.append","audio":"AQAAAQ=="}"""
 
             session.finish()
-            received.poll(5, TimeUnit.SECONDS) shouldBe """{"type":"input_audio.flush"}"""
+            received.poll(5, TimeUnit.SECONDS) shouldBe """{"type":"input_audio.flush_now"}"""
             received.poll(5, TimeUnit.SECONDS) shouldBe """{"type":"input_audio.end"}"""
             out.closed.await(5, TimeUnit.SECONDS) shouldBe true
 
-            out.partials shouldContainExactly listOf("Hallo", "Hallo Welt")
+            out.partials shouldContainExactly listOf("Hallo", "Hallo Welt", "Hallo Welt.")
             out.finals shouldContainExactly listOf("Hallo Welt.")
             out.errors.shouldBeEmpty()
 
             val handshake = server.takeRequest()
             handshake.getHeader("Authorization") shouldBe "Bearer mistral-test"
-            handshake.path.orEmpty() shouldContain "/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3"
+            handshake.path.orEmpty() shouldContain "/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-1"
             serverClosed.await(5, TimeUnit.SECONDS) shouldBe true
         } finally {
             server.shutdown()
@@ -131,6 +132,40 @@ class MistralRealtimeTest : FunSpec({
             out.errors[0].message.orEmpty() shouldContain "quota exceeded"
         } finally {
             server.shutdown()
+        }
+    }
+
+    listOf(true, false).forEach { afterStop ->
+        test("a connection lost before flush_done is an error, not a transcript (after the stop: $afterStop)") {
+            val server = MockWebServer()
+            server.enqueue(
+                MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                        webSocket.send("""{"type":"session.created","session":{}}""")
+                    }
+
+                    override fun onMessage(webSocket: WebSocket, text: String) {
+                        if (text.contains("append")) webSocket.send("""{"type":"transcription.text.delta","text":"Nur der"}""")
+                        if (text.contains(if (afterStop) "flush_now" else "append")) webSocket.close(1000, "bye")
+                    }
+                }),
+            )
+            server.start()
+            try {
+                val out = Recorder()
+                val session = MistralRealtimeSession(
+                    client = OkHttpClient(), apiKey = "k", model = "m", language = null, callbacks = out,
+                    endpoint = "ws://${server.hostName}:${server.port}/x",
+                )
+                session.connect()
+                session.sendAudio(byteArrayOf(1, 0), 2)
+                if (afterStop) session.finish()
+                out.closed.await(5, TimeUnit.SECONDS) shouldBe true
+                out.errors.size shouldBe 1
+                out.finals.shouldBeEmpty()
+            } finally {
+                server.shutdown()
+            }
         }
     }
 })
