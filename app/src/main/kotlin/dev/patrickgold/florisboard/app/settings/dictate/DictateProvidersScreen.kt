@@ -775,7 +775,15 @@ internal fun ProviderEditorDialog(
             // A provider with data-residency regions gets the list instead of the text box (#403). Same
             // stored field, and deliberately not both: the valid addresses are published and short, and a
             // typo in one of them does not fail — it quietly sends the audio to another continent.
-            if (allowsBaseUrl && regions.isNotEmpty()) {
+            if (preset?.regionPerModel == true) {
+                // Mistral: the region is part of the model's name in the lists below.
+                Text(
+                    text = stringRes(R.string.dictate__providers_region_per_model),
+                    style = Unisono.Label,
+                    color = LocalUnisono.current.textSecondary,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
+                )
+            } else if (allowsBaseUrl && regions.isNotEmpty()) {
                 RegionField(
                     regions = regions,
                     baseUrl = baseUrl,

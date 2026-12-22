@@ -335,9 +335,9 @@ object ModelPrices {
      * What a router adds on top of the provider's price: OpenRouter passes prices through and takes 5.5 % when the
      * balance is topped up. Null for providers that bill their listed price.
      */
-    fun surcharge(providerId: String, baseUrl: String = ""): String? = when {
+    fun surcharge(providerId: String, baseUrl: String = "", model: String = ""): String? = when {
         // Mistral's regional endpoints cost 1.1 times the list price (docs read 2026-12-22).
-        providerId == "mistral" && isMistralEu(baseUrl) -> "+10 % (EU)"
+        providerId == "mistral" && isMistralEu(baseUrl) && !model.endsWith(MISTRAL_GLOBAL_SUFFIX) -> "+10 % (EU)"
         else -> SURCHARGES[providerId]
     }
 
@@ -345,18 +345,18 @@ object ModelPrices {
 
     /** The file price of a model as the picker shows it, with the router surcharge behind it; null without a price. */
     fun batchText(providerId: String, model: String, locale: Locale = Locale.getDefault(), baseUrl: String = ""): String? =
-        withSurcharge(providerId, baseUrl, format(batchPrice(providerId, model), locale))
+        withSurcharge(providerId, baseUrl, model, format(batchPrice(providerId, model), locale))
 
     /** The text model price as the picker shows it, with the router surcharge behind it; null without a price. */
     fun chatText(providerId: String, model: String, locale: Locale = Locale.getDefault(), baseUrl: String = ""): String? =
-        withSurcharge(providerId, baseUrl, formatChat(chatPrice(providerId, model), locale))
+        withSurcharge(providerId, baseUrl, model, formatChat(chatPrice(providerId, model), locale))
 
     /** The live price of a model as the picker shows it; null without a price. */
     fun realtimeText(providerId: String, model: String, locale: Locale = Locale.getDefault(), baseUrl: String = ""): String? =
-        withSurcharge(providerId, baseUrl, format(realtimePrice(providerId, model), locale))
+        withSurcharge(providerId, baseUrl, model, format(realtimePrice(providerId, model), locale))
 
-    private fun withSurcharge(providerId: String, baseUrl: String, text: String?): String? =
-        if (text == null) null else surcharge(providerId, baseUrl)?.let { "$text $it" } ?: text
+    private fun withSurcharge(providerId: String, baseUrl: String, model: String, text: String?): String? =
+        if (text == null) null else surcharge(providerId, baseUrl, model)?.let { "$text $it" } ?: text
 
     fun batchPrice(providerId: String, model: String): Price? = batch[key(providerId, model)]
 
@@ -386,5 +386,5 @@ object ModelPrices {
         return if (trimmed.length - separator - 1 < 2) text.take(separator + 3) else trimmed
     }
 
-    private fun key(providerId: String, model: String) = "$providerId|${model.trim().lowercase()}"
+    private fun key(providerId: String, model: String) = "$providerId|${model.trim().lowercase().removeSuffix(MISTRAL_GLOBAL_SUFFIX)}"
 }

@@ -306,9 +306,9 @@ data class ProviderAccounts(
             val renames = RETIRED_MODELS[id] ?: return@mapValues account
             fun swap(model: String): String {
                 renames[model]?.let { return it }
-                val base = model.removeSuffix(ProviderRegistry.ASSEMBLYAI_SYNC_SUFFIX)
-                val next = renames[base] ?: return model
-                return if (base != model) next + ProviderRegistry.ASSEMBLYAI_SYNC_SUFFIX else next
+                val suffix = listOf(ProviderRegistry.ASSEMBLYAI_SYNC_SUFFIX, MISTRAL_GLOBAL_SUFFIX)
+                    .firstOrNull { model.endsWith(it) } ?: return model
+                return renames[model.removeSuffix(suffix)]?.let { it + suffix } ?: model
             }
             val next = account.copy(
                 transcriptionModel = swap(account.transcriptionModel),
@@ -322,6 +322,28 @@ data class ProviderAccounts(
             next
         }
         return if (changed) copy(accounts = updated) else this
+    }
+
+    /**
+     * The region used to be one choice for the whole Mistral account, stored as its base URL; it now hangs on each
+     * model. An account set to worldwide keeps sending there: its models get the suffix, a blank one becomes the
+     * default it stood for. Returns this same instance when nothing changes.
+     */
+    fun moveMistralRegionToModels(): ProviderAccounts {
+        val preset = ProviderRegistry.MISTRAL
+        val account = accounts[preset.id] ?: return this
+        if (account.customBaseUrl.isBlank()) return this
+        val region = ProviderRegistry.regionOf(preset, account.customBaseUrl) ?: return this
+        fun global(model: String, default: String?) =
+            model.ifBlank { default.orEmpty() }.removeSuffix(MISTRAL_GLOBAL_SUFFIX) + MISTRAL_GLOBAL_SUFFIX
+        val moved = account.copy(customBaseUrl = "")
+        return put(
+            if (region.id != "global") moved else moved.copy(
+                transcriptionModel = global(account.transcriptionModel, preset.defaultTranscriptionModel),
+                chatModel = global(account.chatModel, preset.defaultChatModel),
+                realtimeModel = global(account.realtimeModel, preset.defaultRealtimeModel),
+            ),
+        )
     }
 
     object Serializer : PreferenceSerializer<ProviderAccounts> {
@@ -343,7 +365,7 @@ data class ProviderAccounts(
          * two can never drift apart.
          */
         fun deserializeOrNull(value: String): ProviderAccounts? = try {
-            json.decodeFromString<ProviderAccounts>(value)
+            json.decodeFromString<ProviderAccounts>(value).moveMistralRegionToModels()
         } catch (e: Exception) {
             // The class only: the parser quotes the input in its message, and the input holds the keys.
             flogError { "Failed to deserialize ProviderAccounts: ${e.javaClass.simpleName}" }

@@ -182,11 +182,13 @@ data class TranscriptionResult(
  * no speakers, and a file is where both matter, while the one-request speed it buys matters to a
  * dictation, not to a recording that takes minutes to transcribe anyway.
  *
- * Mistral's own endpoint gets Voxtral Small 3.1 for every file, whatever Voxtral model dictation uses.
+ * Mistral's own endpoint gets Voxtral Small 3.1 for every file, whatever Voxtral model dictation uses,
+ * in the region chosen with that model.
  */
 fun fileTranscriptionModel(api: TranscriptionApi, model: String, baseUrl: String = ""): String = when {
     api == TranscriptionApi.ASSEMBLYAI_ASYNC -> model.removeSuffix(ProviderRegistry.ASSEMBLYAI_SYNC_SUFFIX)
-    api == TranscriptionApi.OPENAI_MULTIPART && isMistralVoxtral(baseUrl, model) -> MISTRAL_FILE_MODEL
+    api == TranscriptionApi.OPENAI_MULTIPART && isMistralVoxtral(baseUrl, model) ->
+        if (model.endsWith(MISTRAL_GLOBAL_SUFFIX)) MISTRAL_FILE_MODEL + MISTRAL_GLOBAL_SUFFIX else MISTRAL_FILE_MODEL
     else -> model
 }
 

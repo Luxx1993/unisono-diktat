@@ -110,10 +110,10 @@ object RealtimeClient {
             GeminiRealtimeSession(wsClient, apiKey, model, language, callbacks, expectedLanguages)
                 .also { it.connect() }
         RealtimeApi.MISTRAL_VOXTRAL ->
-            // The region's socket; without one the preset's default region, never the global endpoint by accident.
+            // The EU socket; the worldwide one only for a model that asks for it.
             MistralRealtimeSession(
-                wsClient, apiKey, model, language, callbacks,
-                endpoint = baseUrl ?: MistralRealtimeSession.URL,
+                wsClient, apiKey, model.removeSuffix(MISTRAL_GLOBAL_SUFFIX), language, callbacks,
+                endpoint = mistralLiveEndpoint(model, baseUrl ?: MistralRealtimeSession.URL),
                 keyterms = keyterms,
             ).also { it.connect() }
         RealtimeApi.XAI -> XaiRealtimeSession(wsClient, apiKey, model, language, callbacks).also { it.connect() }
@@ -1527,6 +1527,10 @@ internal fun assemblyRealtimeUrl(model: String, keyterms: List<String>): String 
 
 internal fun isMistralVoxtral(baseUrl: String, model: String): Boolean =
     isMistralHost(baseUrl) && model.lowercase().startsWith("voxtral")
+
+/** The live socket for [model]: [regional], or its worldwide counterpart when the model is chosen for that. */
+internal fun mistralLiveEndpoint(model: String, regional: String): String =
+    if (model.endsWith(MISTRAL_GLOBAL_SUFFIX)) mistralGlobalUrl(regional) else regional
 
 /** Mistral's own API, in either region. */
 internal fun isMistralHost(baseUrl: String): Boolean =

@@ -78,6 +78,27 @@ class RetiredModelsTest {
     }
 
     @Test
+    fun `an account set to worldwide keeps that through its models, any other stays in the EU`() {
+        fun moved(url: String) = ProviderAccounts.Serializer.deserialize(ProviderAccounts.Serializer.serialize(
+            ProviderAccounts().put(ProviderAccount(providerId = "mistral", customBaseUrl = url, chatModel = "mistral-5-nano")),
+        )).getOrEmpty("mistral")
+        val global = moved("https://api.mistral.ai/v1/")
+        assertEquals("", global.customBaseUrl)
+        assertEquals("mistral-5-nano@global", global.chatModel)
+        assertEquals("voxtral-mini-transcribe-3-1@global", global.transcriptionModel)
+        assertEquals("voxtral-mini-transcribe-realtime-3-1@global", global.realtimeModel)
+        for (url in listOf("", "https://api.eu.mistral.ai/v1/")) {
+            assertEquals(ProviderAccount(providerId = "mistral", chatModel = "mistral-5-nano"), moved(url))
+        }
+    }
+
+    @Test
+    fun `a retired model keeps its region`() {
+        val keyring = ProviderAccounts().put(ProviderAccount(providerId = "mistral", chatModel = "mistral-large-2512@global"))
+        assertEquals("mistral-large-4@global", keyring.replaceRetiredModels().getOrEmpty("mistral").chatModel)
+    }
+
+    @Test
     fun `the same model id at another provider is left alone`() {
         val keyring = ProviderAccounts().put(ProviderAccount(providerId = "openrouter", transcriptionModel = "voxtral-mini-latest"))
         assertSame(keyring, keyring.replaceRetiredModels())

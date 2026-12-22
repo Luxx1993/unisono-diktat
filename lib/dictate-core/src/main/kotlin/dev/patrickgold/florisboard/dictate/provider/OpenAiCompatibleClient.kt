@@ -86,7 +86,18 @@ class OpenAiCompatibleClient(
         ) { buildClient() }
     }
 
+    /** This client at Mistral's worldwide endpoint when [model] asks for it by its suffix, else null. */
+    private fun globalClientFor(model: String): OpenAiCompatibleClient? =
+        if (model.endsWith(MISTRAL_GLOBAL_SUFFIX) && isMistralHost(config.normalizedBaseUrl)) {
+            OpenAiCompatibleClient(config.copy(baseUrl = mistralGlobalUrl(config.baseUrl)))
+        } else {
+            null
+        }
+
     override suspend fun complete(request: ChatRequest): ChatResult {
+        globalClientFor(request.model)?.let {
+            return it.complete(request.copy(model = request.model.removeSuffix(MISTRAL_GLOBAL_SUFFIX)))
+        }
         // Send straight away what an earlier refusal from this endpoint and model taught us to send instead,
         // so we don't waste a doubled request on every rewording (#184/#186).
         val effective = request.copy(reasoningEffort = acceptedEffort(request.model, request.reasoningEffort))
@@ -357,6 +368,13 @@ class OpenAiCompatibleClient(
      * the right wire format for the configured provider (see [TranscriptionApi]).
      */
     suspend fun transcribe(
+        request: TranscriptionRequest,
+        onRetry: (attempt: Int) -> Unit,
+    ): TranscriptionResult = globalClientFor(request.model)
+        ?.transcribe(request.copy(model = request.model.removeSuffix(MISTRAL_GLOBAL_SUFFIX)), onRetry)
+        ?: transcribeHere(request, onRetry)
+
+    private suspend fun transcribeHere(
         request: TranscriptionRequest,
         onRetry: (attempt: Int) -> Unit,
     ): TranscriptionResult = when {

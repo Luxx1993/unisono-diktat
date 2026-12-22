@@ -295,6 +295,7 @@
     <string name="dictate__providers_region_jp">Giappone</string>
     <string name="dictate__providers_region_in">India</string>
     <string name="dictate__providers_region_global">Tutto il mondo</string>
+    <string name="dictate__providers_region_per_model">La regione si sceglie con il modello: «(EU)» viene elaborato solo nell’UE e costa il 10 % in più. Con «(Global)» Mistral non garantisce un luogo preciso. Un file usa la regione del modello di trascrizione.</string>
     <string name="dictate__providers_custom_title">Server personalizzato</string>
     <string name="dictate__providers_get_key">Ottieni una chiave API</string>
     <string name="dictate__providers_field_name">Nome</string>
@@ -318,8 +319,8 @@
     <string name="dictate__providers_check_err_timeout">Nessuna risposta in tempo. Il provider potrebbe essere occupato: riprova.</string>
     <string name="dictate__providers_check_err_server">Il provider segnala un errore proprio. Qui non c’è nulla da cambiare; riprova più tardi.</string>
     <string name="dictate__providers_check_err_format">Il provider ha rifiutato il campione audio. Potrebbe non accettare questo formato.</string>
-    <string name="dictate__providers_check_err_region">Questo modello non è disponibile nella regione scelta. Scegli un altro modello o cambia regione nelle impostazioni del provider. diktat non cambia mai regione da solo.</string>
-    <string name="dictate__providers_check_region_models">In questa regione: dettatura (Voxtral Mini 3.1): {dictation}. File (Voxtral Small 3.1): {file}. In diretta (Voxtral Realtime 3.1): {live}.</string>
+    <string name="dictate__providers_check_err_region">Questo modello non è disponibile nell’UE. Scegli un altro modello o lo stesso con «(Global)». diktat non cambia mai regione da solo.</string>
+    <string name="dictate__providers_check_region_models">Nell’UE: dettatura (Voxtral Mini 3.1): {dictation}. File (Voxtral Small 3.1): {file}. In diretta (Voxtral Realtime 3.1): {live}.</string>
     <string name="dictate__providers_check_region_yes">sì</string>
     <string name="dictate__providers_check_region_no">no</string>
     <string name="dictate__providers_check_err_unknown">La richiesta non è riuscita.</string>
@@ -975,4 +976,6 @@
     <string name="whats_new__voxtral_text">La dettatura con Mistral usa ora Voxtral Mini 3.1, o Small 3.1 se lo scegli. «Trascrivi un file» usa sempre Small 3.1 con parlanti e indicatori di tempo. La novità è la regione: Mistral ora funziona nell’UE per impostazione predefinita, a un prezzo più alto del 10 %. Puoi passare a Tutto il mondo nelle impostazioni del provider; il test di connessione mostra cosa offre la tua regione. La dettatura in diretta usa Voxtral Realtime 3.1 con la tua lingua e le tue parole; se la connessione cade, diktat trascrive la registrazione come file.</string>
     <string name="whats_new__sealed_keys_title">Chiavi API cifrate</string>
     <string name="whats_new__sealed_keys_text">Le tue chiavi API sono ora cifrate sul telefono. Quando cambi telefono, portale con te con il backup dell’app o con il tuo account Unisono; il backup di Android non le contiene più in forma leggibile.</string>
+    <string name="whats_new__mistral_region_title">Mistral: EU o Global per modello</string>
+    <string name="whats_new__mistral_region_text">Ogni modello Mistral compare ora due volte nell’elenco: con «(EU)» e con «(Global)». Così scegli separatamente, per dettatura, diretta e pulizia del testo, dove vengono elaborati i tuoi dati. L’UE resta l’impostazione predefinita e diktat non cambia mai da solo.</string>
 </resources>

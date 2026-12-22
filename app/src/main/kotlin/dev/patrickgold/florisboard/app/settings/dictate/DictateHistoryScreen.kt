@@ -76,6 +76,7 @@ import dev.patrickgold.florisboard.dictate.data.history.DictateHistoryExporter
 import dev.patrickgold.florisboard.dictate.data.history.DictateHistoryStore
 import dev.patrickgold.florisboard.dictate.ui.formatHistoryDuration
 import dev.patrickgold.florisboard.dictate.ui.formatHistorySize
+import dev.patrickgold.florisboard.dictate.provider.ProviderRegistry
 import dev.patrickgold.jetpref.datastore.model.collectAsState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -747,7 +748,7 @@ private fun RetentionDialog(
 private fun historyRowMeta(entry: DictateHistoryEntry): String {
     val parts = ArrayList<String>(4)
     if (entry.providerName.isNotBlank()) parts.add(entry.providerName)
-    if (entry.model.isNotBlank()) parts.add(entry.model)
+    if (entry.model.isNotBlank()) parts.add(ProviderRegistry.byId(entry.providerId)?.modelLabel(entry.model) ?: entry.model)
     formatHistoryDuration(entry.durationSecs)?.let { parts.add(it) }
     formatHistorySize(entry.audioBytes)?.let { parts.add(it) }
     return parts.joinToString(" · ")
